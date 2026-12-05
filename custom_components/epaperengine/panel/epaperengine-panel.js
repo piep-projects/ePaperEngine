@@ -2181,6 +2181,17 @@ class EPaperEnginePanel extends HTMLElement {
       </div>
 
       <div class="card">
+        <h2>${esc(t("panel.display.image"))}</h2>
+        <label for="display-image-mode">${esc(t("panel.display.image_mode"))}</label>
+        <select id="display-image-mode" ${lock}>
+          <option value="dither" ${display.image_mode === "native" ? "" : "selected"}>${esc(t("panel.display.image_mode.dither"))}</option>
+          <option value="native" ${display.image_mode === "native" ? "selected" : ""}>${esc(t("panel.display.image_mode.native"))}</option>
+        </select>
+        <div class="muted">${esc(t("panel.display.image_mode.hint"))}</div>
+        <div class="actions"><button class="primary" data-save="display" ${lock}>${esc(t("common.save"))}</button></div>
+      </div>
+
+      <div class="card">
         <h2>${esc(t("panel.display.device"))}</h2>
         <div class="hint">${esc(t("panel.display.device.hint"))}</div>
         <div class="kv">
@@ -2561,6 +2572,8 @@ class EPaperEnginePanel extends HTMLElement {
       // must not fall silent because the checkbox was not on the page yet.
       const push = root.querySelector("#display-push");
       if (push) this._draft.display.push_enabled = !!push.checked;
+      const imageMode = value("#display-image-mode");
+      if (imageMode) this._draft.display.image_mode = imageMode;
     }
   }
 }

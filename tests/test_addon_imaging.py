@@ -101,6 +101,35 @@ class TestDither(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_PILLOW, "Pillow not installed")
+class TestFinish(unittest.TestCase):
+    """``display.image_mode``: dither in the add-on, or leave it to the panel."""
+
+    def setUp(self) -> None:
+        self.source = Image.linear_gradient("L").convert("RGB")
+
+    def test_the_default_is_the_dither(self) -> None:
+        self.assertEqual(
+            imaging.finish(self.source).tobytes(),
+            imaging.dither_spectra(self.source).tobytes(),
+        )
+        self.assertEqual(
+            imaging.finish(self.source, imaging.IMAGE_MODE_DITHER).tobytes(),
+            imaging.dither_spectra(self.source).tobytes(),
+        )
+
+    def test_an_unknown_mode_falls_back_to_the_dither(self) -> None:
+        self.assertEqual(
+            imaging.finish(self.source, "nonsense").tobytes(),
+            imaging.dither_spectra(self.source).tobytes(),
+        )
+
+    def test_native_sends_the_pixels_untouched(self) -> None:
+        result = imaging.finish(self.source, imaging.IMAGE_MODE_NATIVE)
+        self.assertEqual(result.mode, "RGB")
+        self.assertEqual(result.tobytes(), self.source.tobytes())
+
+
+@unittest.skipUnless(HAVE_PILLOW, "Pillow not installed")
 class TestPreview(unittest.TestCase):
     def test_it_is_a_jpeg_of_the_asked_for_size(self) -> None:
         import io

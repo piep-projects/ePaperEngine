@@ -61,6 +61,23 @@ alle Viertelstunde, und die Wand flackert zwischen zwei Wahrheiten.
 Wiedereinschalten sendet nicht von selbst. Das tut der nächste Netzlauf — oder
 **Wand aktualisieren** auf der Übersichtsseite.
 
+## Farbumrechnung
+
+Das Display zeigt nur sechs Farben, also muss jedes Foto umgerechnet werden.
+**Einstellungen → Bildverarbeitung → Farbumrechnung** legt fest, wer das tut:
+
+- **Im Add-on** (Standard) — das Add-on rastert das Bild per Dithering auf die
+  sechs Farben und sendet das Ergebnis. Jeder Pixel ist schon eine der sechs.
+- **Im Display** — das Add-on sendet das glatte Vollfarbbild, und die Firmware
+  des Displays rechnet selbst um. So macht es die Hersteller-App. An einem
+  EM32DX ergab das deutlich lebendigere Farben: Die Palette des Add-ons ist
+  geschätzt, die der Firmware kalibriert.
+
+Wirken Fotos flau oder körnig, **Im Display** ausprobieren. Es gilt ab dem
+nächsten Lauf. Die Vorschau in der Hersteller-App kann bei einem gerasterten
+Bild körnig aussehen, auch wenn das Display selbst gut aussieht, weil die App
+das Bild verkleinert.
+
 ## Anti-Ghosting
 
 Farb-E-Paper behält eine blasse Erinnerung an das, was vorher darauf stand. Das

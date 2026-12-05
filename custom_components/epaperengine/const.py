@@ -154,6 +154,13 @@ DEFAULT_PRIORITY: Final[tuple[str, ...]] = (
 # fallback. Guests are exempt (FSD §5) — visitors stay for the weekend.
 DEFAULT_MANUAL_TIMEOUT_H: Final = 4
 
+# How the wall image reaches the panel. ``dither``: the add-on dithers against
+# the six Spectra primaries itself. ``native``: it sends the smooth image and the
+# panel's own firmware converts it. Mirrored in addon-epaperengine/imaging.py.
+IMAGE_MODE_DITHER: Final = "dither"
+IMAGE_MODE_NATIVE: Final = "native"
+IMAGE_MODES: Final = (IMAGE_MODE_DITHER, IMAGE_MODE_NATIVE)
+
 # The candidates the panel offers for sorting. Deliberately not "every view":
 # FSD §5 defines an activity condition for exactly these five, and a candidate
 # without a condition could never win a comparison (see ``resolve.py``).
