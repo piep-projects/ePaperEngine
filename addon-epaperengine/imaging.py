@@ -38,6 +38,9 @@ SPECTRA = [
     (30, 140, 70),
 ]
 
+IMAGE_MODE_DITHER = "dither"
+IMAGE_MODE_NATIVE = "native"
+
 # < 1 brightens. 0.85 was found right at the panel on 2026-08-19 [belegt].
 GAMMA = 0.85
 
@@ -88,6 +91,21 @@ def crop_to_canvas(image: Image.Image, top_share: float = 0.5) -> Image.Image:
         image = image.crop((left, 0, left + need_width, height))
 
     return image.resize(CANVAS, Image.LANCZOS)
+
+
+def finish(image: Image.Image, mode: str | None = None) -> Image.Image:
+    """The last step before the wall image is saved, chosen by ``display.image_mode``.
+
+    ``dither`` (the default) is the original chain: gamma, then dithered here
+    against the six primaries. ``native`` sends the smooth full-colour image and
+    leaves the conversion to the panel, whose firmware knows its real pigments;
+    it was found on an EM32DX to give livelier colours than dithering against
+    the estimated palette. An unknown value falls back to ``dither`` so a typo in
+    the configuration cannot change what the wall looks like.
+    """
+    if mode == IMAGE_MODE_NATIVE:
+        return image.convert("RGB")
+    return dither_spectra(image)
 
 
 def dither_spectra(image: Image.Image, gamma: float = GAMMA) -> Image.Image:

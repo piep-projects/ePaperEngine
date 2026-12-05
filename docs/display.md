@@ -56,6 +56,22 @@ every quarter of an hour, and the wall flickers between two truths.
 Switching it back on does not push by itself. The next scheduled run will, or
 press **Update the wall** on the overview page.
 
+## Colour conversion
+
+The panel shows only six colours, so every photo has to be converted. **Settings
+→ Image processing → Colour conversion** chooses who does it:
+
+- **In the add-on** (the default) — the add-on dithers the picture against the
+  six colours and sends the result. Every pixel is already one of the six.
+- **In the panel** — the add-on sends the smooth full-colour image and the
+  panel's own firmware converts it. This is what the vendor app does. On an
+  EM32DX it gave noticeably livelier colours: the add-on's palette is an
+  estimate, the firmware's is calibrated.
+
+If photos look flat or grainy, try **In the panel**. It takes effect with the
+next run. The preview in the vendor app can look grainy for a dithered image
+even when the panel itself looks fine, because the app shrinks the picture.
+
 ## Anti-ghosting
 
 Colour e-paper keeps a faint memory of what it showed before. The panel has its

@@ -59,6 +59,8 @@ from .const import (
     DEFAULT_GUEST_NAME_PX,
     DEFAULT_RECIPE_SYNC_INTERVAL_H,
     DISPLAY_PROBE_INTERVAL_MIN,
+    IMAGE_MODE_DITHER,
+    IMAGE_MODES,
     MIRROR_SYNC_HOUR,
     MIRROR_SYNC_MINUTE,
     RECIPE_SYNC_MIN_GAP_S,
@@ -1190,6 +1192,12 @@ class EPaperEngineCoordinator:
                 # act on. Missing means on: an installation from before this
                 # key must not go quiet on its own.
                 "push_enabled": cfg["display"].get("push_enabled", True),
+                # Missing or unknown means dither, the behaviour before this key.
+                "image_mode": (
+                    cfg["display"].get("image_mode")
+                    if cfg["display"].get("image_mode") in IMAGE_MODES
+                    else IMAGE_MODE_DITHER
+                ),
             },
             # Root of the image store (FSD §3.4). ``None`` means the add-on falls
             # back to ``/media/epaperengine`` — see the note in ``store.py`` for

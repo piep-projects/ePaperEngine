@@ -38,6 +38,7 @@ from .const import (
     DEFAULT_GUEST_NAME_PX,
     DEFAULT_MANUAL_TIMEOUT_H,
     DEFAULT_PRIORITY,
+    IMAGE_MODE_DITHER as DEFAULT_IMAGE_MODE,
     DEFAULT_RECIPE_SYNC_INTERVAL_H,
     STORAGE_VERSION,
     STORE_CONFIG,
@@ -63,6 +64,8 @@ def default_config() -> dict[str, Any]:
             # push to it. On by default — a fresh installation is the one that
             # serves the wall until somebody says otherwise.
             "push_enabled": True,
+            # ``dither`` keeps the behaviour of every earlier version.
+            "image_mode": DEFAULT_IMAGE_MODE,
         },
         # Where the image store lives (FSD §3.4). A *configured* path, not the
         # constant the specification writes, and the reason is measured: Home

@@ -351,7 +351,7 @@ def _render_view(
     state: dict[str, Any],
     text: wall_text.WallText,
 ) -> tuple[Image.Image, dict[str, Any]]:
-    """Turn the render document into the finished, dithered image.
+    """Turn the render document into the finished screenshot (not yet dithered).
 
     Everything that can legitimately fail lives in here — reading the NAS,
     Chromium, a view nobody has built yet — so that ``run_pipeline`` has exactly
@@ -408,7 +408,7 @@ def _render_calendar(
         WORK_DIR,
     )
     shot = renderer.screenshot(html, WORK_DIR / "calendar.png", WORK_DIR)
-    return imaging.dither_spectra(shot), {
+    return shot, {
         "days": page.shown_days,
         "entries": page.shown_entries,
         "holidays": page.shown_holidays,
@@ -462,7 +462,7 @@ def _render_photos(
         WORK_DIR,
     )
     shot = renderer.screenshot(html, WORK_DIR / "shot.png", WORK_DIR)
-    return imaging.dither_spectra(shot), {
+    return shot, {
         "photo": photo.source,
         "photos_total": report.total,
     }
@@ -497,7 +497,7 @@ def _render_recipes(
         WORK_DIR,
     )
     shot = renderer.screenshot(html, WORK_DIR / "recipes.png", WORK_DIR)
-    return imaging.dither_spectra(shot), {
+    return shot, {
         "recipes": [column.name for column in columns],
         "font_px": [column.font_px for column in columns],
         "truncated": sum(1 for column in columns if column.truncated),
@@ -573,7 +573,7 @@ def _render_guests(
         WORK_DIR,
     )
     shot = renderer.screenshot(html, WORK_DIR / "guests.png", WORK_DIR)
-    return imaging.dither_spectra(shot), {
+    return shot, {
         **detail,
         "name_px": plan.name.font_px,
         "greeting_px": plan.greeting.font_px,
@@ -610,7 +610,12 @@ def _render_error(
         WORK_DIR,
     )
     shot = renderer.screenshot(html, WORK_DIR / "error.png", WORK_DIR)
-    return imaging.dither_spectra(shot)
+    return shot
+
+
+def _image_mode(document: dict[str, Any]) -> str | None:
+    """``display.image_mode`` from the render document; ``None`` means the default."""
+    return (document.get("display") or {}).get("image_mode")
 
 
 def run_pipeline(
@@ -628,7 +633,8 @@ def run_pipeline(
     text = wall_text.WallText(document.get("language"))
 
     try:
-        final, detail = _render_view(document, view, engine, state, text)
+        shot, detail = _render_view(document, view, engine, state, text)
+        final = imaging.finish(shot, _image_mode(document))
     except Exception as exc:  # noqa: BLE001 - every failure takes the same road
         return _run_error_page(document, view, exc, state, text, force)
 
@@ -671,7 +677,9 @@ def _run_error_page(
         )
 
     try:
-        final = _render_error(technical, hit.since, text)
+        final = imaging.finish(
+            _render_error(technical, hit.since, text), _image_mode(document)
+        )
     except Exception as inner:  # noqa: BLE001 - nothing left to fall back on
         _LOGGER.exception("The error page failed to render")
         _write_state(state)
