@@ -216,7 +216,8 @@ What it does is deliberately narrow:
   source's colour** — even when it is not entered as all-day. The first day says
   "from 10:00", the last "until 15:00", the days in between "continues". A line
   runs from every frame to the right edge of the column, where a vertical one
-  joins the days, across week bands and column breaks as well. An appointment
+  joins the days, across week bands and column breaks as well. On the line
+  stands which day it is: "Day 2/5". An appointment
   that ends before 6 the next morning stays **one** entry on its evening: a
   concert from 23:00 to 01:00 is not an appointment on the next day.
 - **A day taller than a whole column** is cut and says so, rather than being

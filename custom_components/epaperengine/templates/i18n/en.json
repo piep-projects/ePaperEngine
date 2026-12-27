@@ -9,6 +9,7 @@
   "calendar.no_events": "Nothing on the calendar in this window.",
   "calendar.no_sources": "No calendar configured yet — the ePaperEngine panel is where it goes.",
   "calendar.source_failed": "{person}: no data",
+  "calendar.span_day": "Day {day}/{total}",
   "calendar.spans_from": "from {time}",
   "calendar.spans_through": "continues",
   "calendar.spans_until": "until {time}",

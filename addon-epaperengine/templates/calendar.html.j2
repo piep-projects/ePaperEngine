@@ -18,7 +18,8 @@
     lane      16 px at the right edge, for the lines of multi-day appointments
     span      a multi-day appointment stands on each of its days, its text in a
               3 px frame of the source's colour; a line from the middle of the
-              frame to the lane, and one down the lane joining the days [P61]
+              frame to the lane, and one down the lane joining the days [P61];
+              "Tag 2/5" on the first of them, 24 px in its colour [P62]
     badge     black (red on Sundays), number 52 px, weekday 30 px, month 26 px
               on the 1st; as tall as the day, at least 98 px
     band      the week, 44 px on palette yellow with 12 px of air, full width
@@ -152,7 +153,9 @@
          shorter by exactly what the foot reserves. */
       .inner {
         position: relative;
-        overflow: hidden;
+        /* 8 px of grace at the top: the count of a frame in the very first line
+           rises 5 px above its entry [P62], into the page's 32 px margin. */
+        clip-path: inset(-8px 0 0 0);
       }
       /* The month, over the first column only [P46]. */
       .head {
@@ -306,11 +309,19 @@
         left: 215px;
         height: 3px;
       }
+      /* "Tag 2/5", on the horizontal line [P62]. Clear of the whole lane, not only
+         of its own line: another span may run further in. */
+      .count {
+        position: absolute;
+        right: 26px;
+        font-size: 24px;
+        line-height: 24px;
+        white-space: nowrap;
+      }
       .frame {
         position: absolute;
         left: 204px;
         top: 0;
-        max-width: 455px;
         box-sizing: border-box;
         border: 3px solid;
         padding: 0 8px;
@@ -430,15 +441,19 @@
                     style="width: {{ page.bar_px }}px; height: {{ entry.height - 12 }}px{% if not entry.waste %}; background: {{ entry.color }}{% endif %}"
                   ></span>
                   <span class="time">{{ entry.time }}</span>
-                  {%- if entry.link_right is not none %}
+                  {%- if entry.framed %}
                   <span
                     class="link"
                     style="top: {{ entry.link_top }}px; right: {{ entry.link_right }}px; background: {{ entry.color }}"
                   ></span>
+                  <span
+                    class="count"
+                    style="top: {{ entry.count_top }}px; color: {{ entry.count_color }}"
+                  >{{ entry.count }}</span>
                   {%- endif %}
                   <div
                     class="{{ "frame" if entry.framed else "what" }}"
-                    {%- if entry.framed %} style="height: {{ entry.frame_h }}px; border-color: {{ entry.color }}"{% endif %}
+                    {%- if entry.framed %} style="height: {{ entry.frame_h }}px; max-width: {{ entry.frame_w }}px; border-color: {{ entry.color }}"{% endif %}
                   >
                     {%- for line in entry.title_lines %}
                     <div class="line">{{ line }}</div>

@@ -9,6 +9,7 @@
   "calendar.no_events": "In diesem Zeitraum steht nichts im Kalender.",
   "calendar.no_sources": "Noch kein Kalender eingerichtet — das geht im ePaperEngine-Panel.",
   "calendar.source_failed": "{person}: keine Daten",
+  "calendar.span_day": "Tag {day}/{total}",
   "calendar.spans_from": "ab {time}",
   "calendar.spans_through": "durchgehend",
   "calendar.spans_until": "bis {time}",

@@ -34,6 +34,7 @@ make [P13/P14]: cutting is bad, cutting silently is the bug.
 
 from __future__ import annotations
 
+import math
 import unicodedata
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
@@ -228,7 +229,12 @@ LANE_W = 16            # right edge of every column, kept free of text
 LINE_W = 3
 LINE_PITCH = 8         # between two spans running side by side
 FRAME_PAD = 8          # between the frame and its text, left and right
-FRAME_LINK_MIN = 14    # the horizontal line never gets shorter than this
+# "Tag 2/5" stands on the horizontal line, at its right end and in its colour
+# [Festlegung P62, 2026-12-27, Wolfgang]. The frame leaves it that much room, so
+# the wrap of a framed title depends on the label's measured width.
+COUNT_PX = 24
+COUNT_GAP = 10         # between frame and label, and between label and lane
+COUNT_RISE = 27        # label top above the line: clears the "g" by 2 px
 FRAME_LOCATION_H = 28  # 32 outside a frame; 28 makes frame and bar equally tall
 
 # --- the holiday entry (P48, redrawn by P59) ----------------------------------
@@ -411,9 +417,12 @@ class Entry:
     # one. It is what lets ``build_days`` recognise the two ends of the same
     # span after the day-by-day filtering has run [P46]. Set means framed [P61].
     span_key: str = ""
-    # How far from the right edge the frame's horizontal line ends; ``None``
-    # while there is no other day to join [P61]. Set by ``join_spans``.
-    link_right: int | None = None
+    # How far from the right edge the frame's horizontal line ends [P61]. Set by
+    # ``join_spans`` where other spans run beside it.
+    link_right: int = 0
+    # "Tag 2/5" on that line, and the widest the frame may get beside it [P62].
+    count_text: str = ""
+    frame_w: int = 0
     # The day's bins [P58]: green bold type, and never cut off a full day.
     waste: bool = False
 
@@ -448,7 +457,16 @@ class Entry:
             "frame_h": self.frame_height,
             "link_top": self.link_top,
             "link_right": self.link_right,
+            "count": self.count_text,
+            "count_top": self.link_top - COUNT_RISE,
+            "count_color": count_color(self.color),
+            "frame_w": self.frame_w,
         }
+
+
+def count_color(hex_: str) -> str:
+    """The line's colour, except yellow: FSD §7 rules that out for text."""
+    return COLORS["black"] if hex_ == COLORS["yellow"] else hex_
 
 
 @dataclass
@@ -614,9 +632,6 @@ class WeekBand:
 # „immer gleiche Schrift"] — a title that does not fit wraps, and the badge
 # grows with it.
 TITLE_W = COLUMN_W - RAIL_W - TITLE_DX - LANE_W  # 458
-# Inside a frame [P61]. The frame's text starts where every title starts, so
-# only its right side costs width.
-FRAMED_TITLE_W = TITLE_W - FRAME_PAD - LINE_W - FRAME_LINK_MIN  # 433
 
 # **An appointment title is measured against the font file too** [2026-09-02,
 # am Wandbild belegt]. It carried ``TITLE_CHARS = chars_per_line(…)`` — the
@@ -720,6 +735,16 @@ def measured_lines(text: str, width: int, face: Any, fallback_chars: int) -> lis
 def title_lines(text: str, width: int = TITLE_W) -> list[str]:
     """Wrap an appointment title the way Chromium will break it."""
     return measured_lines(text, width, _face(DEJAVU_BOOK_CANDIDATES, TITLE_PX), TITLE_CHARS)
+
+
+def framed_title_w(counts: list[str]) -> int:
+    """How wide a title may get inside a frame [P61], beside its labels [P62].
+
+    The frame's text starts where every title starts, so only the right side
+    costs width: padding, edge, and the label with air on both sides.
+    """
+    label = math.ceil(max(_text_w(count, COUNT_PX) for count in counts))
+    return TITLE_W - FRAME_PAD - LINE_W - 2 * COUNT_GAP - label
 
 
 def holiday_lines(text: str, width: int = TITLE_W) -> list[str]:
@@ -948,7 +973,7 @@ def _spans(by_day: dict[date, list[Entry]]) -> dict[str, tuple[list[date], str]]
 
     Read **after** the day filtering, because which days survive depends on
     today, the horizon and the past-appointment filter. One surviving day is no
-    span any more: it keeps its frame, but there is nothing to join.
+    span any more: it keeps frame, line and count, but there is nothing to join.
 
     P46 took the entries off the days in between and drew a stripe instead.
     P61 [Wolfgang: „die termine sollen täglich mit dem rahmen wiederholt
@@ -1031,8 +1056,15 @@ def _entries_for(
         if spanned
         else ""
     )
+    # Measured on the widest label, so the title breaks the same way every day.
+    width = (
+        framed_title_w([say("calendar.span_day", day=n, total=len(days))
+                        for n in range(1, len(days) + 1)])
+        if spanned
+        else TITLE_W
+    )
     out: list[tuple[date, Entry]] = []
-    for day in days:
+    for number, day in enumerate(days, 1):
         if not _visible(day, today, now, all_day, source, end_value, show_past_today):
             continue
         if all_day:
@@ -1075,19 +1107,24 @@ def _entries_for(
         else:
             when = f"{_clock(start_value, say)}–{_clock(end_value, say)}"
             order = (1, _clock(start_value, say), _fold(summary))
+        # Counted over the days it *has*, not the days shown: a trip that began
+        # two days ago opens with "Tag 3/5" [P62].
+        count = (
+            say("calendar.span_day", day=number, total=len(days)) if spanned else ""
+        )
         out.append(
             (
                 day,
                 Entry(
                     time_text=when,
-                    title_lines=title_lines(
-                        summary, FRAMED_TITLE_W if spanned else TITLE_W
-                    ),
+                    title_lines=title_lines(summary, width),
                     location=location,
                     color=source.hex,
                     all_day=all_day,
                     sort_key=order,
                     span_key=span_key,
+                    count_text=count,
+                    frame_w=width + 2 * (FRAME_PAD + LINE_W) if spanned else 0,
                 ),
             )
         )

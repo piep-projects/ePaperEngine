@@ -1748,6 +1748,7 @@ class TestCatalogs(unittest.TestCase):
         "calendar.source_failed", "calendar.no_sources",
         "calendar.no_events",
         "calendar.spans_from", "calendar.spans_through", "calendar.spans_until",
+        "calendar.span_day",
     )
     # Retired with the day title [P46]: there is no title line to format, no
     # "Heute ·" to prefix it with and no dash on an empty day.
@@ -1957,19 +1958,19 @@ class TestJoinedDays(unittest.TestCase):
         page = self._page([_event(date(2026, 8, 23), "18:00", "19:00")])
         entry = page.columns[0][0]["entries"][0]
         self.assertFalse(entry["framed"])
-        self.assertIsNone(entry["link_right"])
+        self.assertEqual(entry["count"], "")
         self.assertEqual(page.lines, [[], [], []])
 
-    def test_a_single_surviving_day_keeps_its_frame_but_has_no_line(self) -> None:
-        """Its last day is still a day of a longer appointment; there is only
-        nothing left to join it to."""
+    def test_a_single_surviving_day_keeps_its_frame_and_its_count(self) -> None:
+        """Its last day is still day 6 of 6; there is only nothing left to join
+        it to, so no vertical line."""
         page = self._page(
             [self._span("2026-08-18T10:00:00+02:00", "2026-08-23T15:00:00+02:00")],
         )
         self.assertEqual(page.lines[0], [])
         entry = page.columns[0][0]["entries"][0]
         self.assertTrue(entry["framed"])
-        self.assertIsNone(entry["link_right"])
+        self.assertEqual(entry["count"], TEXT("calendar.span_day", day=6, total=6))
 
     def test_it_goes_on_across_a_column_break(self) -> None:
         """Down to the end of one column, and from the top of the next."""
@@ -2025,10 +2026,51 @@ class TestJoinedDays(unittest.TestCase):
         ])
         self.assertEqual([line["right"] for line in page.lines[0]], [0, 0])
 
+    def _counts(self, page):
+        return [entry["count"] for column in page.columns for item in column
+                if item["kind"] == "day" for entry in item["entries"] if entry["framed"]]
+
+    def test_every_day_says_which_one_it_is(self) -> None:
+        """"Tag 1/5" to "Tag 5/5" [P62], for timed and all-day ones alike."""
+        for start, end in (("2026-08-23", "2026-08-28"),
+                           ("2026-08-23T10:00:00+02:00", "2026-08-27T15:00:00+02:00")):
+            page = self._page([self._span(start, end)])
+            self.assertEqual(
+                self._counts(page),
+                [TEXT("calendar.span_day", day=n, total=5) for n in range(1, 6)],
+            )
+
+    def test_the_count_starts_where_the_appointment_did(self) -> None:
+        """Not where the wall does: two days in, it opens with 3 of 5."""
+        page = self._page([self._span("2026-08-21", "2026-08-26")])
+        self.assertEqual(self._counts(page),
+                         [TEXT("calendar.span_day", day=n, total=5) for n in (3, 4, 5)])
+
+    def test_the_title_breaks_the_same_way_on_every_day(self) -> None:
+        """"9/13" is narrower than "10/13"; the frame must not notice."""
+        page = self._page([self._span("2026-08-23", "2026-09-05",
+                                      "Besuch von den Großeltern aus Hamburg")])
+        frames = {(tuple(e["title_lines"]), e["frame_w"]) for column in page.columns
+                  for item in column if item["kind"] == "day" for e in item["entries"]}
+        self.assertEqual(len(frames), 1)
+
+    def test_the_label_clears_the_frame_and_the_lane(self) -> None:
+        page = self._page([self._span("2026-08-23", "2026-09-05")])
+        entry = page.columns[0][0]["entries"][0]
+        label = max(cl._text_w(count, cl.COUNT_PX) for count in self._counts(page))
+        edge = cl.TITLE_DX - cl.LINE_W - cl.FRAME_PAD + entry["frame_w"]
+        free = cl.COLUMN_W - cl.RAIL_W - cl.LANE_W - edge
+        self.assertGreaterEqual(free, label + 2 * cl.COUNT_GAP - 1)
+
+    def test_the_label_wears_the_colour_of_its_line_unless_that_is_yellow(self) -> None:
+        for name, hex_ in cl.COLORS.items():
+            expected = cl.COLORS["black"] if name == "yellow" else hex_
+            self.assertEqual(cl.count_color(hex_), expected)
+
     def test_a_frame_never_outgrows_its_entry(self) -> None:
         for title in ("Kur", "Besuch von den Großeltern aus Hamburg an der Elbe"):
             for place in ("", "Hotel"):
-                entry = cl.Entry("", cl.title_lines(title, cl.FRAMED_TITLE_W), place,
+                entry = cl.Entry("", cl.title_lines(title, cl.framed_title_w(["Tag 1/5"])), place,
                                  "#1e3cb4", span_key="k")
                 # 12 px of air below, the same as the bar beside it.
                 self.assertLessEqual(entry.frame_height, entry.height - 12)
@@ -2166,7 +2208,16 @@ class TestTemplateAgreesWithTheModel(unittest.TestCase):
         wrap assumed."""
         edge = cl.LINE_W + cl.FRAME_PAD
         self.assertEqual(self._px(".frame", "left"), cl.TITLE_DX - edge)
-        self.assertEqual(self._px(".frame", "max-width"), cl.FRAMED_TITLE_W + 2 * edge)
+        self.assertIn("max-width: {{ entry.frame_w }}px", self.CSS)
+        self.assertEqual(self._px(".count", "right"), cl.LANE_W + cl.COUNT_GAP)
+        self.assertEqual(self._px(".count", "font-size"), cl.COUNT_PX)
+        self.assertEqual(self._px(".count", "line-height"), cl.COUNT_PX)
+        # The label of a one-line frame rises above its entry; at the top of a
+        # column the clip has to let it.
+        rise = cl.COUNT_RISE - cl.Entry("", ["Kur"], "", "#000000").link_top
+        clip = re.search(r"clip-path: inset\(-(\d+)px 0 0 0\)", self.CSS)
+        assert clip is not None
+        self.assertGreaterEqual(int(clip.group(1)), rise)
         self.assertEqual(self._px(".frame .line", "font-size"), cl.TITLE_PX)
         self.assertEqual(self._px(".frame .line", "line-height"), cl.ENTRY_LINE_H)
         self.assertEqual(self._px(".frame .where", "line-height"), cl.FRAME_LOCATION_H)

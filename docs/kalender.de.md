@@ -225,7 +225,8 @@ Was dabei passiert, ist eng begrenzt:
   erste Tag sagt „ab 10:00", der letzte „bis 15:00", die Tage dazwischen
   „durchgehend". Von jedem Rahmen läuft eine Linie zum rechten Spaltenrand, wo
   eine senkrechte die Tage verbindet, auch über Wochenbänder und den
-  Spaltenwechsel hinweg. Ein Termin, der am nächsten Morgen vor 6 Uhr endet,
+  Spaltenwechsel hinweg. Auf der Linie steht, der wievielte Tag es ist:
+  „Tag 2/5". Ein Termin, der am nächsten Morgen vor 6 Uhr endet,
   bleibt dagegen **ein** Eintrag an seinem Abend: ein Konzert von 23:00 bis
   01:00 ist kein Termin am nächsten Tag.
 - **Ein Tag, der höher ist als eine ganze Spalte,** wird gekürzt und sagt das —
