@@ -32,21 +32,20 @@ Die dritte Art ist die einzige, deren Einträge nicht *zum* Tag gehören, sonder
 *über* ihn etwas sagen. Ein Feiertag macht zweierlei:
 
 - **der Tag wird rot** — dasselbe gefüllte Feld, das ein Sonntag trägt;
-- **der Name steht in einer eigenen roten Zeile** über den Terminen des Tages,
-  ohne Uhrzeit und ohne Farbbalken.
+- **der Name steht in roter, fetter Schrift** über den Terminen des Tages, mit
+  hohlem rotem Balken und „ganztägig".
 
 ```
 ┌────────┐
-│   03   │  Tag der Deutschen Einheit
-│   Do   │  ▌ 10:00   Frühstück bei Oma
-└────────┘  ▌ 14:00   Spaziergang
+│   03   │  ▯ ganztägig Tag der Deutschen Einheit
+│   Do   │  ▌ 10:00     Frühstück bei Oma
+└────────┘  ▌ 14:00     Spaziergang
   (rot)
 ```
 
-Kein „ganztägig" daneben: ein Feiertag hat keine Stunde, die jemand verpassen
-kann. Und kein Farbbalken, weil der die Farbe einer *Quelle* trägt — ein
-Feiertag gehört niemandem. Aus demselben Grund steht eine Feiertagsquelle
-**nicht in der Legende**.
+Der Balken ist hohl, weil ein gefüllter die Farbe einer *Quelle* trägt — ein
+Feiertag gehört niemandem. Aus demselben Grund steht eine Feiertagsquelle **nicht
+in der Legende**.
 
 **Als Quelle eignet sich die eingebaute Integration „Feiertage"** von Home
 Assistant (*Einstellungen → Geräte & Dienste → Hinzufügen → Feiertage*); sie
@@ -60,11 +59,8 @@ Kalenderquelle geht genauso.
     Zeiträume gehören in eine gewöhnliche Terminquelle — dort zeichnet die Wand
     sie als durchlaufenden Streifen.
 
-**Ein Feiertag kostet fast nichts.** Die Zeile ist knapp halb so hoch wie ein
-Termin, und an einem Tag, an dem sonst nichts steht, ist sie ganz umsonst: das
-Datumsfeld ist ohnehin höher. Gemessen an einem Kalender mit vier Feiertagen im
-Weihnachtsfenster: bei einem Termin je Tag **kein** Tag Vorausschau weniger, bei
-zweien einer.
+**An einem sonst leeren Tag kostet ein Feiertag keinen Platz:** das Datumsfeld ist
+ohnehin höher. An anderen Tagen braucht er so viel wie ein Termin.
 
 **Rot sagt jetzt drei Dinge:** Sonntag, Feiertag — und, falls Sie sie so
 eingestellt haben, die Farbe einer Quelle. Wer das trennen will, gibt seinen
@@ -77,34 +73,35 @@ darum sieht sie anders aus:
 
 - **das Datumsfeld bleibt schwarz.** Niemand hat frei, weil die Tonne
   rausmuss;
-- **was rausgeht, steht in einer eigenen grünen Zeile** über den Terminen,
-  ohne Uhrzeit und ohne Farbbalken;
-- **alle Abholungen eines Tages stehen in einer Zeile**, getrennt durch „·".
+- **was rausgeht, steht in grüner, fetter Schrift**, mit hohlem grünem Balken
+  und Uhrzeit, einsortiert zwischen die Termine des Tages;
+- **alle Abholungen eines Tages stehen in einem Eintrag**, getrennt durch „·".
 
 ```
 ┌────────┐
-│   17   │  Biomüll · Grüne Tonne
+│   17   │  ▯ 06:00   Biomüll · Grüne Tonne
 │   Do   │  ▌ 10:00   Frühstück bei Oma
 └────────┘  ▌ 14:00   Spaziergang
 (schwarz)
 ```
+
+Müllkalender nennen nur den Tag. Die **Uhrzeit** stellen Sie auf der Kalenderseite
+unter *Uhrzeit der Müllabfuhr* ein, Vorgabe ist 06:00. Der Eintrag bleibt den
+ganzen Tag stehen, auch wenn vergangene Termine ausgeblendet werden.
 
 **Als Quelle eignet sich die HACS-Integration *Waste Collection Schedule***, die
 die meisten deutschen Entsorger kennt. Sie legt je Abfallart eigene Einträge an;
 die Wand fasst zusammen, was auf denselben Tag fällt.
 
 !!! tip "Kurze Namen wählen"
-    Die Zeile hat 673 px. „Restmüll · Biomüll · Grüne Tonne · Glas" passt
-    hinein, die vollen Bezeichnungen der Entsorger („Grüne Tonne plus
+    Der Titel hat 458 px. „Biomüll · Grüne Tonne" passt hinein, die vollen Bezeichnungen der Entsorger („Grüne Tonne plus
     2-/4-Radbehälter 14-täglich") nicht — sie brechen dann um und machen den
     Tagesblock höher. *Waste Collection Schedule* kann Abfallarten mit Aliasen
     versehen; das ist der Ort dafür.
 
-**Grün sagt damit zwei Dinge:** die Müllzeile — und, falls Sie sie so
-eingestellt haben, die Farbe einer Terminquelle. Zu unterscheiden sind sie an
-der Form: die Müllzeile hat keine Uhrzeit und keinen Farbbalken und steht über
-den Terminen. Wer es ganz trennen will, gibt seinen Terminquellen Blau, Rot oder
-Schwarz.
+**Grün sagt damit zwei Dinge:** die Müllabfuhr — und, falls Sie sie so eingestellt
+haben, die Farbe einer Terminquelle. Nur die Müllabfuhr hat einen hohlen Balken und
+einen grünen, fetten Titel. Wer es ganz trennen will, gibt seinen Terminquellen Blau, Rot oder Schwarz.
 
 ### Feiertage und Müll aufs Handy
 
@@ -122,6 +119,7 @@ Kalender am Handy zeigt, was an der Wand steht.
 | **Wer darf Ziel sein** | nur **CalDAV**-Kalender; andere werden nicht angeboten |
 | **Wann** | jede Nacht um **00:30**, dazu der Knopf *Jetzt spiegeln* |
 | **Fenster** | 365 Tage; außerhalb wird nichts angefasst |
+| **Uhrzeit** | Feiertage ganztägig, Müll zur Uhrzeit der Wand (15 Minuten) |
 | **Wand** | unverändert — sie liest weiter die Home-Assistant-Entity |
 
 !!! warning "Der Zielkalender gehört ePaperEngine"

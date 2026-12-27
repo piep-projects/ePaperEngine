@@ -31,20 +31,19 @@ The third kind is the only one whose entries are not *of* the day but *about*
 it. A holiday does two things:
 
 - **the day turns red** — the same filled box a Sunday wears;
-- **the name stands in a red line of its own** above that day's appointments,
-  with no time and no colour bar.
+- **the name stands in red bold type** above that day's appointments, with a
+  hollow red bar and "all day".
 
 ```
 ┌────────┐
-│   03   │  German Unity Day
+│   03   │  ▯ all day German Unity Day
 │   Thu  │  ▌ 10:00   Breakfast at Gran's
 └────────┘  ▌ 14:00   Walk
   (red)
 ```
 
-No "all day" beside it: a holiday has no hour anybody can be late for. And no
-colour bar, because a bar carries the colour of a *source* — a holiday belongs
-to nobody. For the same reason a holiday source is **not in the legend**.
+The bar is hollow because a filled one carries the colour of a *source* — a holiday
+belongs to nobody. For the same reason a holiday source is **not in the legend**.
 
 **Home Assistant's built-in "Holiday" integration is the obvious source**
 (*Settings → Devices & Services → Add → Holiday*); it creates a `calendar.*`
@@ -57,11 +56,8 @@ entity for a country and region. Any other calendar works just as well.
     Put such periods in an ordinary appointment source — there the wall draws
     them as a running stripe.
 
-**A holiday costs almost nothing.** The line is barely half the height of an
-appointment, and on a day that holds nothing else it is free: the date box is
-taller anyway. Measured against a calendar with four holidays in the Christmas
-window: with one appointment a day it costs **no** days of lookahead, with two
-it costs one.
+**On a day that holds nothing else a holiday costs no space:** the date box is
+taller anyway. On other days it takes as much room as an appointment.
 
 **Red now says three things:** Sunday, public holiday — and, if you set it that
 way, the colour of a source. To keep them apart, give your appointment sources
@@ -74,32 +70,34 @@ it looks different:
 
 - **the date badge stays black.** Nobody has the day off because the bin goes
   out;
-- **what goes out stands in a green line of its own** above the day's
-  appointments, without a time and without a colour bar;
-- **every collection of one day stands in one line**, separated by "·".
+- **what goes out stands in green bold type**, with a hollow green bar and a time,
+  sorted among the day's appointments;
+- **every collection of one day stands in one entry**, separated by "·".
 
 ```
 ┌────────┐
-│   17   │  Food waste · Recycling
+│   17   │  ▯ 06:00   Food waste · Recycling
 │   Thu  │  ▌ 10:00   Breakfast at Grandma's
 └────────┘  ▌ 14:00   Walk
  (black)
 ```
+
+Collection calendars only name the day. The **time** is set on the calendar page
+under *Waste collection time*; the default is 06:00. The entry stays up all day,
+even when today's past entries are hidden.
 
 **The HACS integration *Waste Collection Schedule* makes a good source** — it
 knows most European collectors. It hands out separate entries per waste type;
 the wall folds together whatever falls on the same day.
 
 !!! tip "Pick short names"
-    The line is 673 px wide. "Residual · Food waste · Recycling · Glass" fits;
-    the collectors' full designations do not — they wrap and make the day block
-    taller. *Waste Collection Schedule* can give each waste type an alias, and
+    The title is 458 px wide. "Food waste · Recycling" fits; the collectors'
+    full designations do not — they wrap and make the day block taller. *Waste Collection Schedule* can give each waste type an alias, and
     that is the place for it.
 
-**Green now says two things:** the waste line — and, if you set it that way, the
-colour of an appointment source. Tell them apart by their form: the waste line
-carries no time and no colour bar and stands above the appointments. To separate
-them entirely, give your appointment sources blue, red or black.
+**Green now says two things:** the waste collection — and, if you set it that way,
+the colour of an appointment source. Only the waste collection has a hollow bar
+and a green bold title. To separate them entirely, give your appointment sources blue, red or black.
 
 ### Getting holidays and waste onto a phone
 
@@ -116,6 +114,7 @@ year ahead** — and the calendar on the phone shows what the wall shows.
 | **What can be a target** | **CalDAV** calendars only; nothing else is offered |
 | **When** | every night at **00:30**, plus the *Sync now* button |
 | **Window** | 365 days; nothing outside it is touched |
+| **Time** | holidays all day, waste at the time set for the wall (15 minutes) |
 | **The wall** | unchanged — it keeps reading the Home Assistant entity |
 
 !!! warning "The target calendar belongs to ePaperEngine"

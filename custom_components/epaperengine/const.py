@@ -271,8 +271,8 @@ DEFAULT_RECIPE_SYNC_INTERVAL_H: Final = 24
 #
 # A **holiday** [Festlegung P48, 2026-09-01] is the odd one out: its entries are
 # not *of* the day but *about* it. They turn the day's badge red — the ground a
-# Sunday wears — and stand in a line of their own above the appointments,
-# without a time and without a colour bar. Which is why a holiday source carries
+# Sunday wears — and stand above the appointments with a hollow red
+# bar and "all day" [P59]. A hollow bar is nobody's, which is why a holiday source carries
 # no colour and is not in the legend: it belongs to nobody.
 CALENDAR_KIND_EVENTS: Final = "events"
 CALENDAR_KIND_BIRTHDAYS: Final = "birthdays"
@@ -280,12 +280,11 @@ CALENDAR_KIND_HOLIDAYS: Final = "holidays"
 
 # **Waste collection is the fourth kind** [Festlegung P52, 2026-09-03, Wolfgang:
 # „analog zu Feiertag - allerdings keine Färbung für den Tag … in sattem grün"].
-# Like a holiday its entries are *about* the day rather than *of* it — one line
-# of its own, above the appointments, without a time and without a colour bar,
-# and every collection of a day folded into that one line. Two differences, both
-# asked for: the badge stays black (nobody has the day off because the bin goes
-# out), and the line is green. It carries no colour of its own and no legend row
-# for the same reason a holiday does not: it belongs to nobody.
+# Like a holiday its entries are *about* the day rather than *of* it, every
+# collection of a day is folded into one entry, and there is no colour to pick
+# and no legend row: it belongs to nobody. The badge stays black — nobody has
+# the day off because the bin goes out. **Since P58 it is drawn like an
+# appointment**: green bar, a time, green bold title.
 CALENDAR_KIND_WASTE: Final = "waste"
 CALENDAR_KINDS: Final[tuple[str, ...]] = (
     CALENDAR_KIND_EVENTS,
@@ -295,12 +294,23 @@ CALENDAR_KINDS: Final[tuple[str, ...]] = (
 )
 
 # The kinds that stand *about* the day rather than *of* it: no colour to pick,
-# no legend row, one line above the appointments. Named once so the panel and
+# no legend row. Named once so the panel and
 # the renderer cannot drift apart on which of the four are which.
 CALENDAR_KINDS_ABOUT_THE_DAY: Final[tuple[str, ...]] = (
     CALENDAR_KIND_HOLIDAYS,
     CALENDAR_KIND_WASTE,
 )
+
+# **When the bin has to be out** [Festlegung P58, 2026-12-27, Wolfgang: „Uhrzeit
+# 06:00 (könnte auch Teil der Einstellungen werden)"]. The source publishes
+# all-day entries, so the hour is the household's. It is used twice: by the wall
+# and by the mirror. The add-on's ``calendar_layout.DEFAULT_WASTE_TIME`` holds
+# the same default; tests/test_calendar_layout.py keeps the two in step.
+DEFAULT_WASTE_TIME: Final = "06:00"
+
+# How long the mirrored collection lasts on a phone. A calendar entry needs an
+# end; the wall shows only the start [Wolfgang, 2026-12-27].
+WASTE_DURATION_MIN: Final = 15
 
 # The colour of the bar beside a line [Festlegung C8]. **Spectra primaries
 # only**, minus white — the same rule as the guest greeting [P23]: any other

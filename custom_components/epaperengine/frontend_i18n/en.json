@@ -323,5 +323,7 @@
   "panel.calendar.empty_days": "Show days without appointments",
   "panel.calendar.empty_days.hint": "Keeps the run of days gapless. Costs 122 px per empty day — roughly one and a half appointments.",
   "panel.calendar.past_today": "Show today's past entries",
-  "panel.calendar.past_today.hint": "Off by default: in the evening the morning's stand-up is noise. Birthdays and all-day entries stay up either way."
+  "panel.calendar.past_today.hint": "Off by default: in the evening the morning's stand-up is noise. Birthdays, all-day entries and waste collections stay up either way.",
+  "panel.calendar.waste_time": "Waste collection time",
+  "panel.calendar.waste_time.hint": "The time shown beside a waste collection on the wall, and the time written into its sync calendar. Collection calendars only name the day. After a change, the next sync replaces the entries already copied there."
 }

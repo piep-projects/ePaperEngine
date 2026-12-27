@@ -323,5 +323,7 @@
   "panel.calendar.empty_days": "Tage ohne Termine anzeigen",
   "panel.calendar.empty_days.hint": "Hält die Tagesfolge lückenlos. Kostet 122 px je Leertag — etwa anderthalb Termine.",
   "panel.calendar.past_today": "Vergangene Termine des Tages zeigen",
-  "panel.calendar.past_today.hint": "Aus als Vorgabe: am Abend ist das Morgen-Meeting nur noch Rauschen. Geburtstage und ganztägige Einträge bleiben in jedem Fall stehen."
+  "panel.calendar.past_today.hint": "Aus als Vorgabe: am Abend ist das Morgen-Meeting nur noch Rauschen. Geburtstage, ganztägige Einträge und Müllabfuhren bleiben in jedem Fall stehen.",
+  "panel.calendar.waste_time": "Uhrzeit der Müllabfuhr",
+  "panel.calendar.waste_time.hint": "Steht an der Wand neben der Müllabfuhr und wird so in den Sync-Kalender geschrieben. Müllkalender nennen nur den Tag. Nach einer Änderung ersetzt der nächste Abgleich die bereits kopierten Einträge."
 }

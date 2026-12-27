@@ -178,21 +178,22 @@ class TestKinds(unittest.TestCase):
 
 
 class TestWaste(unittest.TestCase):
-    """What goes out on this day [Festlegung P52, 2026-09-03].
+    """What goes out on this day [Festlegung P52, redrawn by P58, 2026-12-27].
 
-    Built from the holiday line, and every one of its differences fails
-    silently:
+    Drawn like an appointment since P58, and what sets it apart fails silently:
 
-    * **the badge stays black.** A copy of the holiday rule would turn every
-      collection day red, which reads as "no work today" from across the room —
-      and a red Tuesday looks deliberate, so nobody would report it as a fault;
-    * **one line for the whole day.** Four bins on one date is the normal case
-      in this household, and four separate lines would cost 184 px where 46
-      were budgeted — the block grows into the next day, which is exactly how
-      P48a failed;
-    * **no legend row**, so nothing on the page distinguishes its green from a
-      household member's green except the form of the line.
+    * **the badge stays black.** A red Tuesday looks deliberate, so nobody
+      would report it as a fault;
+    * **one entry for the whole day**, however many bins go out;
+    * **never hidden as past, never cut** — the two filters an ordinary
+      appointment is subject to, and it now sits in the same list;
+    * **the hour comes from the configuration**, not from the source.
     """
+
+    @staticmethod
+    def _waste(day):
+        found = [entry for entry in day.entries if entry.waste]
+        return found[0] if found else None
 
     def _days(self, events, **kwargs):
         return cl.build_days(
@@ -221,20 +222,20 @@ class TestWaste(unittest.TestCase):
         day = self._days([self._all_day(TODAY, "Restmüll")])[0]
         self.assertTrue(day.red)              # TODAY is a Sunday
 
-    def test_the_types_of_one_day_stand_in_one_line(self) -> None:
+    def test_the_types_of_one_day_stand_in_one_entry(self) -> None:
         day = self._days(
             [
                 self._all_day(TODAY, "Biomüll"),
                 self._all_day(TODAY, "Grüne Tonne"),
             ]
         )[0]
-        self.assertIsNotNone(day.waste)
-        self.assertEqual(day.waste.lines, ["Biomüll · Grüne Tonne"])
-        self.assertEqual(day.waste.height, cl.WASTE_H)
+        self.assertEqual(len(day.entries), 1)
+        self.assertEqual(self._waste(day).title_lines, ["Biomüll · Grüne Tonne"])
+        self.assertEqual(self._waste(day).height, cl.ENTRY_H)
 
-    def test_two_sources_still_make_one_line(self) -> None:
+    def test_two_sources_still_make_one_entry(self) -> None:
         """The fold happens after every source has been read, not per source —
-        otherwise a second waste calendar would open a second line."""
+        otherwise a second waste calendar would open a second entry."""
         days = cl.build_days(
             [
                 _source(entity_id="calendar.a", kind=cl.KIND_WASTE),
@@ -247,19 +248,64 @@ class TestWaste(unittest.TestCase):
             today=TODAY,
             text=TEXT,
         )
-        self.assertEqual(days[0].waste.lines, ["Restmüll · Glas"])
+        self.assertEqual(self._waste(days[0]).title_lines, ["Restmüll · Glas"])
 
     def test_the_same_type_twice_is_named_once(self) -> None:
         day = self._days(
             [self._all_day(TODAY, "Biomüll"), self._all_day(TODAY, "Biomüll")]
         )[0]
-        self.assertEqual(day.waste.lines, ["Biomüll"])
+        self.assertEqual(self._waste(day).title_lines, ["Biomüll"])
 
-    def test_it_is_not_an_entry(self) -> None:
-        day = self._days([self._all_day(TODAY, "Restmüll")])[0]
-        self.assertEqual(day.entries, [])
-        self.assertNotIn("time", day.as_dict()["waste"])
-        self.assertNotIn("color", day.as_dict()["waste"])
+    def test_it_wears_a_green_bar_and_the_default_time(self) -> None:
+        entry = self._waste(self._days([self._all_day(TODAY, "Restmüll")])[0])
+        self.assertEqual(entry.time_text, "06:00")
+        self.assertEqual(entry.color, cl.COLORS["green"])
+        self.assertIs(entry.as_dict()["waste"], True)
+
+    def test_the_time_is_the_configured_one(self) -> None:
+        day = self._days([self._all_day(TODAY, "Restmüll")], waste_time="19:30")[0]
+        self.assertEqual(self._waste(day).time_text, "19:30")
+
+    def test_the_page_passes_the_configured_time_on(self) -> None:
+        """An older integration sends no field at all, and a broken value must
+        cost the setting, never the page."""
+        for given, shown in (("05:45", "05:45"), (None, "06:00"), ("", "06:00"),
+                             ("six", "06:00")):
+            page = cl.build_page(
+                {"calendar": {
+                    "sources": [{"entity_id": "calendar.a", "kind": "waste"}],
+                    "waste_time": given,
+                    "events": {"calendar.a": [self._all_day(TODAY, "Glas")]},
+                }},
+                now=datetime(2026, 8, 23, 10, 0),
+                text=TEXT,
+            )
+            day = next(i for i in page.columns[0] if i["kind"] == "day")
+            self.assertEqual(day["entries"][0]["time"], shown, given)
+
+    def test_the_integration_has_the_same_default(self) -> None:
+        source = (COMPONENT / "const.py").read_text(encoding="utf-8")
+        self.assertIn(f'DEFAULT_WASTE_TIME: Final = "{cl.DEFAULT_WASTE_TIME}"', source)
+
+    def test_it_is_sorted_by_its_time(self) -> None:
+        """After the all-day entries, before everything later."""
+        days = cl.build_days(
+            [_source(entity_id="calendar.b"), _source(kind=cl.KIND_WASTE)],
+            {
+                "calendar.b": [
+                    _event(TODAY, "09:00", "10:00", "Zahnarzt"),
+                    _event(TODAY, "05:00", "05:30", "Flug"),
+                    self._all_day(TODAY, "Urlaub"),
+                ],
+                "calendar.a": [self._all_day(TODAY, "Biomüll")],
+            },
+            today=TODAY,
+            text=TEXT,
+        )
+        self.assertEqual(
+            [entry.title_lines[0] for entry in days[0].entries],
+            ["Urlaub", "Flug", "Biomüll", "Zahnarzt"],
+        )
 
     def test_a_day_with_only_a_collection_is_not_empty(self) -> None:
         days = self._days(
@@ -274,7 +320,7 @@ class TestWaste(unittest.TestCase):
         far = TODAY + timedelta(days=4)
         days = self._days([self._all_day(far, "Restmüll")], show_empty_days=True)
         self.assertEqual(days[-1].day, far)
-        self.assertIsNotNone(days[-1].waste)
+        self.assertIsNotNone(self._waste(days[-1]))
 
     def test_it_survives_the_past_appointment_filter(self) -> None:
         """The bin goes out in the morning, which is precisely when "hide
@@ -290,19 +336,12 @@ class TestWaste(unittest.TestCase):
             show_past_today=False,
             text=TEXT,
         )
-        self.assertEqual(days[0].waste.lines, ["Restmüll"])
+        self.assertEqual(self._waste(days[0]).title_lines, ["Restmüll"])
 
     def test_it_costs_nothing_on_a_day_that_holds_nothing_else(self) -> None:
         day = self._days([self._all_day(TODAY, "Biomüll")])[0]
         self.assertEqual(day.height, cl.BADGE_MIN_H + cl.DAY_GAP)
-        self.assertEqual(day.body_height, cl.WASTE_H)
-
-    def test_it_stands_above_the_appointments_and_below_the_holiday(self) -> None:
-        """The order was decided [Wolfgang: „Feiertag oben"], and the document
-        is what the template walks: holidays, then waste, then entries."""
-        keys = list(cl.Day(day=TODAY).as_dict())
-        self.assertLess(keys.index("holidays"), keys.index("waste"))
-        self.assertLess(keys.index("waste"), keys.index("entries"))
+        self.assertEqual(day.body_height, cl.ENTRY_H)
 
     def test_a_wrapped_line_costs_a_line_and_raises_the_badge_with_it(self) -> None:
         """Four types is not a hypothetical — it is this household's calendar.
@@ -314,22 +353,22 @@ class TestWaste(unittest.TestCase):
                 for name in ("Restmüll", "Biomüll", "Grüne Tonne", "Altpapier und Kartonagen")
             ]
         )[0]
-        self.assertGreater(len(day.waste.lines), 1)
+        self.assertGreater(len(self._waste(day).title_lines), 1)
         self.assertEqual(
-            day.waste.height,
-            cl.WASTE_H + cl.WASTE_LINE_H * (len(day.waste.lines) - 1),
+            self._waste(day).height,
+            cl.ENTRY_H + cl.ENTRY_LINE_H * (len(self._waste(day).title_lines) - 1),
         )
-        face = cl._face(cl.DEJAVU_BOLD_CANDIDATES, cl.WASTE_PX)
-        for line in day.waste.lines:
+        face = cl._face(cl.DEJAVU_BOLD_CANDIDATES, cl.TITLE_PX)
+        for line in self._waste(day).title_lines:
             if face is not None:
-                self.assertLessEqual(face.getlength(line), cl.WASTE_W, line)
+                self.assertLessEqual(face.getlength(line), cl.TITLE_W, line)
 
     def test_every_wrapped_line_actually_fits_the_column(self) -> None:
         """The invariant of this page: the template renders each model line as
         its own element, so a line wider than its column is not clipped — the
         browser breaks it again and the block is a line taller than the model
         said."""
-        face = cl._face(cl.DEJAVU_BOLD_CANDIDATES, cl.WASTE_PX)
+        face = cl._face(cl.DEJAVU_BOLD_CANDIDATES, cl.TITLE_PX)
         if face is None:
             self.skipTest("DejaVu Sans Bold is not installed here")
         for names in (
@@ -338,7 +377,7 @@ class TestWaste(unittest.TestCase):
             ("Problemstoffsammlung mit sehr langer Bezeichnung",),
         ):
             for line in cl.waste_lines(cl.WASTE_SEPARATOR.join(names)):
-                self.assertLessEqual(face.getlength(line), cl.WASTE_W, line)
+                self.assertLessEqual(face.getlength(line), cl.TITLE_W, line)
 
     def test_the_fallback_never_wraps_later_than_the_measurement(self) -> None:
         """The character model is only reached where the font is missing, and it
@@ -351,7 +390,7 @@ class TestWaste(unittest.TestCase):
         would only say the function agrees with itself. Caught by a mutation:
         putting the prose ratio 0.531 back left every test in this file green
         [the lesson of P49, and the fault of P48a in the first place]."""
-        if cl._face(cl.DEJAVU_BOLD_CANDIDATES, cl.WASTE_PX) is None:
+        if cl._face(cl.DEJAVU_BOLD_CANDIDATES, cl.TITLE_PX) is None:
             self.skipTest("DejaVu Sans Bold is not installed here")
         for names in (
             ("Restmüll", "Biomüll", "Grüne Tonne", "Glas"),
@@ -361,7 +400,7 @@ class TestWaste(unittest.TestCase):
         ):
             text = cl.WASTE_SEPARATOR.join(names)
             measured = len(cl.waste_lines(text))
-            with without_font(cl.DEJAVU_BOLD_CANDIDATES, cl.WASTE_PX):
+            with without_font(cl.DEJAVU_BOLD_CANDIDATES, cl.TITLE_PX):
                 estimated = len(cl.waste_lines(text))
             self.assertGreaterEqual(estimated, measured, text)
 
@@ -373,14 +412,14 @@ class TestWaste(unittest.TestCase):
               "end": (TODAY + timedelta(days=3)).isoformat(),
               "summary": "Restmüll"}]
         )
-        self.assertEqual([day.waste is not None for day in days], [True])
+        self.assertEqual([self._waste(day) is not None for day in days], [True])
 
     def test_a_nameless_entry_says_so_rather_than_going_blank(self) -> None:
         day = self._days([self._all_day(TODAY, "")])[0]
-        self.assertEqual(day.waste.lines, [TEXT("calendar.untitled")])
+        self.assertEqual(self._waste(day).title_lines, [TEXT("calendar.untitled")])
 
     def test_the_source_is_in_no_legend(self) -> None:
-        """„keine Legende" [P52]. It has no bar to explain — and the row would
+        """„keine Legende" [P52]. It is nobody's appointment — and the row would
         cost the third column 36 px of foot."""
         page = cl.build_page(
             {
@@ -409,14 +448,14 @@ class TestWaste(unittest.TestCase):
             title_lines=["x"] * 60, time_text="", location="", color="blue",
             all_day=False, sort_key=(0, 0),
         )
-        waste = cl.Waste(lines=["Biomüll"])
+        waste = cl._waste_entry(TODAY, ["Biomüll"], cl.read_clock("06:00"), TEXT)
         self.assertGreater(entry.height + waste.height, cl.COLUMN_H)
-        day = cl.Day(day=TODAY, entries=[entry], waste=waste)
-        kept = cl._fit(day, cl.COLUMN_H)
-        assert kept is not None, "the day was dropped and took its collection with it"
-        self.assertEqual(kept.entries, [])
-        self.assertEqual(kept.cut, 1)
-        self.assertEqual(kept.waste, waste)
+        # Whichever of the two stands last: the cut works from the back.
+        for entries in ([entry, waste], [waste, entry]):
+            kept = cl._fit(cl.Day(day=TODAY, entries=entries), cl.COLUMN_H)
+            assert kept is not None, "the day was dropped and took its collection with it"
+            self.assertEqual(kept.entries, [waste])
+            self.assertEqual(kept.cut, 1)
         # Without it the same day is dropped — there would be nothing left.
         self.assertIsNone(cl._fit(cl.Day(day=TODAY, entries=[entry]), cl.COLUMN_H))
 
@@ -443,14 +482,15 @@ class TestWaste(unittest.TestCase):
         )
         # Two days carry a collection, not three events — they were folded.
         self.assertEqual(page.shown_waste, 2)
+        self.assertEqual(page.shown_entries, 0)  # counted apart from the diary
 
 
 class TestHolidays(unittest.TestCase):
     """A holiday says what the day *is* [Festlegung P48, 2026-09-01].
 
-    Three things were decided and each of them fails silently: the badge turns
-    red like a Sunday, the name stands in a line of its own without a time and
-    without a bar, and the source is in no legend because it belongs to nobody.
+    What was decided fails silently: the badge turns red like a Sunday, the name
+    stands above the appointments with a hollow red bar and "all day" [P59], and
+    the source is in no legend because it belongs to nobody.
     """
 
     def _days(self, events, **kwargs):
@@ -486,12 +526,12 @@ class TestHolidays(unittest.TestCase):
         self.assertEqual(day.as_dict()["holidays"][0]["lines"], ["1. Weihnachtsfeiertag"])
 
     def test_it_is_not_an_entry(self) -> None:
-        """No time column, no colour bar, no legend — the entry list stays empty
-        so nothing downstream can draw it as an appointment."""
+        """It looks like one since P59, but it is kept apart: entries are sorted
+        and cut, and a holiday is neither."""
         day = self._days([self._all_day(TODAY, "Tag der Deutschen Einheit")])[0]
         self.assertEqual(day.entries, [])
         self.assertEqual(day.as_dict()["entries"], [])
-        self.assertNotIn("time", day.as_dict()["holidays"][0])
+        self.assertEqual(day.as_dict()["holidays"][0]["time"], TEXT("calendar.all_day"))
         self.assertNotIn("color", day.as_dict()["holidays"][0])
 
     def test_a_day_with_only_a_holiday_is_not_empty(self) -> None:
@@ -516,8 +556,7 @@ class TestHolidays(unittest.TestCase):
         self.assertTrue(days[-1].red)
 
     def test_it_costs_nothing_on_a_day_that_holds_nothing_else(self) -> None:
-        """46 px against a badge floor of 98 — the saving falls on busy days,
-        which is where the column is tight."""
+        """84 px against a badge floor of 98."""
         day = self._days([self._all_day(TODAY, "Feiertag")])[0]
         self.assertEqual(day.height, cl.BADGE_MIN_H + cl.DAY_GAP)
         self.assertEqual(day.body_height, cl.HOLIDAY_H)
@@ -552,7 +591,7 @@ class TestHolidays(unittest.TestCase):
                 if " " not in line:
                     continue  # a single word is never broken, by design
                 self.assertLessEqual(
-                    face.getlength(line), cl.HOLIDAY_W,
+                    face.getlength(line), cl.TITLE_W,
                     f"{line!r} is wider than the column it was wrapped for",
                 )
 
@@ -566,8 +605,8 @@ class TestHolidays(unittest.TestCase):
         produced the collision, so a test holds the two apart.
         """
         self.assertGreater(cl.HOLIDAY_CHAR_RATIO, rl.CHAR_RATIO)
-        self.assertLessEqual(cl.HOLIDAY_CHARS, 34)
-        self.assertGreater(cl.HOLIDAY_CHARS, cl.TITLE_CHARS)
+        # Same column as a title since P59, wider face: fewer characters.
+        self.assertLess(cl.HOLIDAY_CHARS, cl.TITLE_CHARS)
 
     def test_the_measurement_is_actually_used_where_it_exists(self) -> None:
         """Losing it would be silent, and it would cost space rather than break.
@@ -579,7 +618,7 @@ class TestHolidays(unittest.TestCase):
         """
         if cl._face(cl.DEJAVU_BOLD_CANDIDATES, cl.HOLIDAY_PX) is None:
             self.skipTest("DejaVu Sans Bold not installed")
-        name = "Tag der Deutschen Einheit und aller Heiligen"
+        name = "Fest der heiligen Familie"  # 445 px of 458, but 25 characters
         measured = cl.holiday_lines(name)
         with without_font(cl.DEJAVU_BOLD_CANDIDATES, cl.HOLIDAY_PX):
             estimated = cl.holiday_lines(name)
@@ -594,28 +633,14 @@ class TestHolidays(unittest.TestCase):
                     if " " in line:
                         self.assertLessEqual(len(line), cl.HOLIDAY_CHARS)
             self.assertEqual(cl.holiday_lines("Tag der Deutschen Einheit"),
-                             ["Tag der Deutschen Einheit"])
+                             ["Tag der Deutschen", "Einheit"])
 
     def test_a_wrapped_name_costs_a_line_and_raises_the_badge_with_it(self) -> None:
-        """Two lines still hide under the 98 px badge floor; three do not.
-
-        Both halves are worth pinning: the first says a wrapped name is free
-        where the floor covers it, the second that the badge really does grow
-        rather than clipping the name — which is how it would fail, silently,
-        because the badge has ``overflow: hidden``.
-        """
-        two = "Fest der Verkündigung des Herrn und aller Heiligen"
-        day = self._days([self._all_day(TODAY, two)])[0]
-        self.assertEqual(len(day.holidays[0].lines), 2)
-        self.assertEqual(day.body_height, cl.HOLIDAY_H + cl.HOLIDAY_LINE_H)
-        self.assertEqual(day.badge_height, cl.BADGE_MIN_H)   # 84 < 98, still free
-
-        three = two + " im Erzbistum Paderborn und zu Ehren aller Verstorbenen"
-        day = self._days([self._all_day(TODAY, three)])[0]
+        """The badge has ``overflow: hidden``, so it must grow with the name."""
+        day = self._days([self._all_day(TODAY, self.LONG[0])])[0]
         lines = len(day.holidays[0].lines)
-        self.assertGreaterEqual(lines, 3)
-        self.assertEqual(day.body_height,
-                         cl.HOLIDAY_H + (lines - 1) * cl.HOLIDAY_LINE_H)
+        self.assertGreaterEqual(lines, 2)
+        self.assertEqual(day.body_height, cl.ENTRY_H + (lines - 1) * cl.ENTRY_LINE_H)
         self.assertEqual(day.badge_height, day.body_height)
         self.assertGreater(day.badge_height, cl.BADGE_MIN_H)
 
@@ -2054,32 +2079,45 @@ class TestTemplateAgreesWithTheModel(unittest.TestCase):
                          cl.BADGE_MIN_H + cl.BADGE_MONTH_H)
         self.assertEqual(cl.Day(day=date(2026, 10, 2)).badge_height, cl.BADGE_MIN_H)
 
-    def test_the_waste_line_is_green_and_the_badge_is_not_touched(self) -> None:
+    def test_the_waste_entry_is_green_and_the_badge_is_not_touched(self) -> None:
         """[P52] Two facts in one rule, and both fail silently. A colour off the
         palette would dither into a speckled outline at 32 px — the reason every
         colour on this page is a primary — and a ``.badge.red`` that reacted to
         waste would turn a Tuesday red, which looks deliberate rather than
         wrong."""
-        self.assertEqual(self._px(".waste", "font-size"), cl.WASTE_PX)
-        self.assertEqual(self._px(".waste", "line-height"), cl.WASTE_LINE_H)
-        rule = re.search(r"      \.waste \{([^}]*)\}", self.CSS)
+        rule = re.search(r"      \.entry\.waste \.what \.line \{([^}]*)\}", self.CSS)
         assert rule is not None
         self.assertIn(f"color: {cl.COLORS['green']}", rule.group(1))
         self.assertIn("font-weight: bold", rule.group(1))
         # The badge ground is asked for by ``red``, and ``red`` knows nothing
         # about waste: a Tuesday collection leaves it black.
         self.assertFalse(cl.Day(day=date(2026, 8, 25),
-                                waste=cl.Waste(lines=["Biomüll"])).red)
+                                entries=[cl._waste_entry(
+                                    date(2026, 8, 25), ["Biomüll"],
+                                    cl.read_clock("06:00"), TEXT)]).red)
 
-    def test_the_waste_line_is_drawn_between_holiday_and_entries(self) -> None:
-        """„Feiertag oben" [P52]. The template walks the block top to bottom, so
-        the order in the markup *is* the order on the wall."""
-        body = self.CSS[self.CSS.index('<div class="body">') :]
-        holiday = body.index("item.holidays")
-        waste = body.index("item.waste")
-        entries = body.index("item.entries")
-        self.assertLess(holiday, waste)
-        self.assertLess(waste, entries)
+    def test_the_waste_and_holiday_bars_are_hollow(self) -> None:
+        """A filled bar is a person's [P58, P59]. An inline colour would beat the
+        rule, so none may be written for these two."""
+        rule = re.search(
+            r"      \.entry\.waste \.bar,\n      \.entry\.holiday \.bar \{([^}]*)\}", self.CSS
+        )
+        assert rule is not None
+        self.assertIn(f"border: 3px solid {cl.COLORS['green']}", rule.group(1))
+        self.assertIn("background: #ffffff", rule.group(1))
+        self.assertIn("box-sizing: border-box", rule.group(1))
+        self.assertIn(
+            f".entry.holiday .bar {{\n        border-color: {cl.COLORS['red']}", self.CSS
+        )
+        self.assertIn(
+            "{% if not entry.waste %}; background: {{ entry.color }}{% endif %}", self.CSS
+        )
+
+    def test_the_template_marks_the_waste_entry(self) -> None:
+        """The rule above only bites when the class reaches the element [P58]."""
+        self.assertIn(
+            'class="entry{% if entry.waste %} waste{% endif %}"', self.CSS
+        )
 
     def test_the_body_starts_behind_the_rail(self) -> None:
         """The one number that decides where every title wraps [P46]."""
@@ -2167,30 +2205,19 @@ class TestTemplateAgreesWithTheModel(unittest.TestCase):
         # rule would paint Sundays through a class nothing sets any more.
         self.assertNotIn(".badge.sunday", self.CSS)
 
-    def test_the_holiday_line_costs_what_the_model_charges(self) -> None:
-        """[P48] 46 px of box against 38 px of line, and 38 px per further one.
-
-        The badge grows to the body, so a stylesheet that set a taller line than
-        the model budgeted would push the last appointment of the day past the
-        badge it stands beside — and the badge clips.
-        """
-        self.assertEqual(self._px(".holiday", "font-size"), cl.HOLIDAY_PX)
-        self.assertEqual(self._px(".holiday", "line-height"), cl.HOLIDAY_LINE_H)
-        self.assertLessEqual(self._px(".holiday", "line-height"), cl.HOLIDAY_H)
-        rule = re.search(r"      \.holiday \{([^}]*)\}", self.CSS)
+    def test_the_holiday_is_drawn_like_an_entry_in_red(self) -> None:
+        """[P59] Bar, "all day" and name — the line height is an entry's, so the
+        model and the page agree by construction."""
+        rule = re.search(r"      \.entry\.holiday \.what \.line \{([^}]*)\}", self.CSS)
         assert rule is not None
         self.assertIn(f"color: {cl.BADGE_BG_SUNDAY}", rule.group(1))
-        self.assertIn('style="height: {{ holiday.height }}px"', self.CSS)
-
-    def test_the_holiday_line_carries_no_time_and_no_bar(self) -> None:
-        """[Festlegung P48] The whole point of the separate line: a holiday has
-        no hour anybody can be late for, and belongs to no source."""
-        block = re.search(
-            r'<div class="holiday".*?</div>\s*\{%- endfor %\}', self.CSS, re.S
-        )
-        assert block is not None, "the holiday block is gone from the template"
-        self.assertNotIn('class="bar"', block.group(0))
-        self.assertNotIn('class="time"', block.group(0))
+        self.assertIn("font-weight: bold", rule.group(1))
+        block = self.CSS[self.CSS.index('<div class="entry holiday"'):
+                         self.CSS.index("for entry in item.entries")]
+        self.assertIn("height: {{ holiday.height }}px", block)
+        self.assertIn("{{ holiday.time }}", block)
+        self.assertIn('class="bar"', block)
+        self.assertNotIn("background:", block)
 
     def test_the_cut_marker_costs_what_the_model_charges(self) -> None:
         self.assertEqual(self._px(".cut", "height"), cl.CUT_H)
@@ -2221,11 +2248,11 @@ class TestTemplateAgreesWithTheModel(unittest.TestCase):
     def test_no_rule_on_the_page_is_a_grey_hairline(self) -> None:
         """Measured 2026-08-22: grey at 2 px dithers into a dotted trail.
 
-        Since P31 the only rule left is the gutter between the columns; the
-        loop guards any that come back.
+        Black, or off the palette like the hollow bars of P58/P59: a primary
+        has no raster of its own to fall apart into.
         """
         for rule in re.findall(r"border(?:-bottom)?:\s*\d+px solid ([^;]+);", self.CSS):
-            self.assertEqual(rule.strip(), "#000")
+            self.assertIn(rule.strip(), {"#000", *cl.COLORS.values()})
         self.assertIn("background: #000", self.CSS)
 
     def test_the_page_carries_no_header_at_all(self) -> None:

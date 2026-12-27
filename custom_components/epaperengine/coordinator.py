@@ -43,6 +43,7 @@ from .const import (
     ANNIVERSARY_SYNC_HOUR,
     ANNIVERSARY_SYNC_MINUTE,
     CALENDAR_KIND_BIRTHDAYS,
+    CALENDAR_KIND_WASTE,
     CALENDAR_KINDS_ABOUT_THE_DAY,
     CALENDAR_QUERY_BUDGET_S,
     CALENDAR_REFRESH_BUDGET_S,
@@ -1115,7 +1116,17 @@ class EPaperEngineCoordinator:
             target = str(source["mirror_entity_id"])
             try:
                 answer = await calendar_mirror.async_mirror(
-                    self.hass, entity_id, target, dry_run=dry_run
+                    self.hass,
+                    entity_id,
+                    target,
+                    dry_run=dry_run,
+                    # A collection is written at the hour the wall shows it;
+                    # a holiday stays the all-day entry it is [P58].
+                    at=(
+                        calendar_mirror.read_clock(section.get("waste_time"))
+                        if source.get("kind") == CALENDAR_KIND_WASTE
+                        else None
+                    ),
                 )
             except (calendar_mirror.MirrorError, caldav_writer.WriteBackError) as err:
                 failed[entity_id] = str(err)
@@ -1247,6 +1258,7 @@ class EPaperEngineCoordinator:
                         "color_bar_px",
                         "show_empty_days",
                         "show_past_today",
+                        "waste_time",
                     )
                 },
                 "sources": list(cfg["calendar"].get("sources") or []),

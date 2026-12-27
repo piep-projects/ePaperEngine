@@ -36,7 +36,7 @@ import pathlib
 import sys
 import types
 import unittest
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -45,6 +45,13 @@ LOCAL = timezone(timedelta(hours=2))
 
 def _install_stubs() -> None:
     """Only the names ``calendar_mirror`` touches at import time."""
+    if "homeassistant.const" not in sys.modules:
+        # ``const.py`` asks for ``Platform`` and nothing else.
+        const = types.ModuleType("homeassistant.const")
+        const.Platform = types.SimpleNamespace(  # type: ignore[attr-defined]
+            SENSOR="sensor", BINARY_SENSOR="binary_sensor", IMAGE="image", BUTTON="button"
+        )
+        sys.modules["homeassistant.const"] = const
     if "homeassistant.util" in sys.modules:
         return
 
@@ -307,6 +314,53 @@ class TestOwnership(unittest.TestCase):
     def test_an_event_without_a_start_is_dropped_rather_than_guessed(self) -> None:
         wanted = cm.wanted_from_events(SOURCE, [{"summary": "Biomüll"}])
         self.assertEqual(wanted, [])
+
+
+class TestAtTheClock(unittest.TestCase):
+    """A collection is mirrored at the hour the wall shows [P58]."""
+
+    AT = time(6, 0)
+
+    def test_an_all_day_collection_becomes_a_timed_one(self) -> None:
+        (item,) = cm.wanted_from_events(
+            SOURCE, cm.at_clock([_all_day(date(2026, 9, 4), "Biomüll")], self.AT)
+        )
+        self.assertFalse(item.all_day)
+        ics = cm.build_ics(item, now=NOW)
+        self.assertIn("DTSTART:20260904T040000Z\r\n", ics)
+        self.assertIn("DTEND:20260904T041500Z\r\n", ics)
+
+    def test_the_uid_is_stable_and_moves_with_the_time(self) -> None:
+        def uid(at: time) -> str:
+            events = [_all_day(date(2026, 9, 4), "Biomüll")]
+            return cm.wanted_from_events(SOURCE, cm.at_clock(events, at))[0].uid
+
+        self.assertEqual(uid(self.AT), uid(self.AT))
+        self.assertNotEqual(uid(self.AT), uid(time(7, 0)))
+
+    def test_the_switch_replaces_the_all_day_entry_and_nothing_else(self) -> None:
+        events = [_all_day(date(2026, 9, 4), "Biomüll")]
+        old = cm.wanted_from_events(SOURCE, events)[0].uid
+        foreign = cm.uid_for("calendar.holidays", "2026-09-04", "2026-09-05", "Feiertag")
+        log: list[str] = []
+        calendar = FakeCalendar([FakeObject(old, log), FakeObject(foreign, log)], log)
+        answer = _run(FakeHass(calendar, events), dry_run=False, at=self.AT)
+        self.assertEqual((answer["created"], answer["deleted"]), (1, 1))
+        self.assertIn(f"delete:{old}", log)
+        self.assertNotIn(f"delete:{foreign}", log)
+        self.assertIn("DTSTART:20260904T040000Z", calendar.saved[0])
+
+    def test_without_a_time_the_entry_stays_all_day(self) -> None:
+        """Holidays go through the same function."""
+        log: list[str] = []
+        calendar = FakeCalendar([], log)
+        _run(FakeHass(calendar, [_all_day(date(2026, 9, 4), "x")]), dry_run=False)
+        self.assertIn("DTSTART;VALUE=DATE:20260904", calendar.saved[0])
+
+    def test_an_unreadable_time_falls_back(self) -> None:
+        for value in (None, "", "six"):
+            self.assertEqual(cm.read_clock(value), self.AT, value)
+        self.assertEqual(cm.read_clock("05:45"), time(5, 45))
 
 
 class TestThePlan(unittest.TestCase):

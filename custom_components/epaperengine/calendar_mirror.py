@@ -57,6 +57,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .const import DEFAULT_WASTE_TIME, WASTE_DURATION_MIN
 from .caldav_writer import CALDAV_DOMAIN, WriteBackError, _caldav_entry, _client
 
 _LOGGER = logging.getLogger(__name__)
@@ -232,6 +233,34 @@ def owns(uid: str, source_entity_id: str) -> bool:
     )
 
 
+def read_clock(value: Any) -> time:
+    """``"06:00"`` → a time of day; anything unreadable → the default."""
+    try:
+        return time.fromisoformat(str(value or "").strip()).replace(tzinfo=None)
+    except ValueError:
+        return time.fromisoformat(DEFAULT_WASTE_TIME)
+
+
+def at_clock(events: list[dict[str, Any]], at: time) -> list[dict[str, Any]]:
+    """The same entries, put at one local time of day [P58].
+
+    The waste source publishes all-day entries; the phone is to say what the
+    wall says. Only the first day counts, as on the wall — a collection is a
+    date, not a period. The offset is the one of *that* day, so an entry keeps
+    its text, and with it its UID, whichever side of a clock change the run
+    happens on.
+    """
+    out: list[dict[str, Any]] = []
+    for raw in events or []:
+        day = dt_util.parse_date(str(raw.get("start") or "").strip()[:10])
+        if day is None:
+            continue
+        start = dt_util.as_local(datetime.combine(day, at))
+        end = start + timedelta(minutes=WASTE_DURATION_MIN)
+        out.append({**raw, "start": start.isoformat(), "end": end.isoformat()})
+    return out
+
+
 def wanted_from_events(
     source_entity_id: str, events: list[dict[str, Any]]
 ) -> list[Wanted]:
@@ -363,12 +392,16 @@ async def async_mirror(
     dry_run: bool = True,
     days: int = MIRROR_DAYS,
     today: date | None = None,
+    at: time | None = None,
 ) -> dict[str, Any]:
     """Bring one target calendar in line with one Home Assistant calendar.
 
     Returns what it did — or, on a dry run, what it would have done. The counts
     are the point: "create 19, delete 0, foreign 0" is a healthy first run, and
     "foreign 64" is the wrong calendar caught before it was emptied.
+
+    ``at`` turns the source's entries into timed ones [P58]. The start is part
+    of the UID, so changing it replaces this mirror's own entries once.
     """
     if not source_entity_id or not target_entity_id:
         raise MirrorError("A mirror needs both a source and a target calendar")
@@ -397,7 +430,9 @@ async def async_mirror(
         return_response=True,
     )
     events = list(((answer or {}).get(source_entity_id) or {}).get("events") or [])
-    wanted = wanted_from_events(source_entity_id, events)
+    wanted = wanted_from_events(
+        source_entity_id, events if at is None else at_clock(events, at)
+    )
 
     present = await hass.async_add_executor_job(_read, client, calendar_id, start, end)
     todo = plan(wanted, [uid for uid, _obj in present], source_entity_id)

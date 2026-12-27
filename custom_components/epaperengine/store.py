@@ -39,6 +39,7 @@ from .const import (
     DEFAULT_MANUAL_TIMEOUT_H,
     DEFAULT_PRIORITY,
     DEFAULT_RECIPE_SYNC_INTERVAL_H,
+    DEFAULT_WASTE_TIME,
     STORAGE_VERSION,
     STORE_CONFIG,
     STORE_STATE,
@@ -87,8 +88,8 @@ def default_config() -> dict[str, Any]:
         # ``kind`` is the one distinction that does: ``birthdays`` turns a year
         # into a count and keeps the entry up all day, ``holidays`` turns the
         # day's badge red and puts the name in a line of its own [P48], and
-        # ``waste`` puts what goes out in one green line without touching the
-        # badge [P52]. There is
+        # ``waste`` puts what goes out in one green entry without touching the
+        # badge [P52, P58]. There is
         # no validation here — the renderer's ``read_source`` turns anything it
         # does not know into ``events``, which is the only safe fallback for a
         # store written by an older or newer build.
@@ -102,6 +103,8 @@ def default_config() -> dict[str, Any]:
             "color_bar_px": DEFAULT_CALENDAR_BAR_PX,
             "show_empty_days": DEFAULT_CALENDAR_SHOW_EMPTY_DAYS,
             "show_past_today": DEFAULT_CALENDAR_SHOW_PAST_TODAY,
+            # "HH:MM", for the wall and the mirror alike [P58].
+            "waste_time": DEFAULT_WASTE_TIME,
             # The nightly write-back of the year count into the anniversary
             # calendars themselves [P42]. Configuration rather than state:
             # it decides whether this installation touches somebody's real

@@ -215,29 +215,19 @@ BAR_W = 12
 # anniversary calendar. The legend distinguishes them; a glance does not.
 SUNDAY_COLOR = "red"
 
-# --- the holiday line (P48) ---------------------------------------------------
-# **The name stands in a line of its own, without a time and without a bar**
-# [Festlegung P48, 2026-09-01, Wolfgang]. Three things were weighed against
-# drawing it as an ordinary all-day entry:
+# --- the holiday entry (P48, redrawn by P59) ----------------------------------
+# P48 gave the name a line of its own, without a time and without a bar. Since
+# P59 [2026-12-27, Wolfgang: „roter rand innen weiss und text ganztags"] it has
+# an appointment's measurements like the waste collection: "ganztägig", a red
+# bold name, and a **hollow** bar — red edge, white inside — because a filled one
+# carries the colour of a *source*, and a holiday belongs to nobody.
 #
-#   * "ganztägig" beside "1. Weihnachtsfeiertag" says nothing. A holiday has no
-#     hour anybody can be late for — the same reason an anniversary shows only
-#     its start (kalenderkonzept §6.1);
-#   * the bar carries the colour of a *source*, and a holiday belongs to nobody.
-#     Its badge is already red; a second colour mark on the same day would ask
-#     the reader which of the two is the holiday;
-#   * it is 46 px against 84. **On a day that carries nothing else that is free
-#     either way** — the badge floor is 98 px and swallows both — so the saving
-#     falls exactly where the column is tight: on days that already have
-#     appointments.
-#
-# Red, off the palette, and the same red as the badge: the line and the ground
-# say one thing together. ⚠ That makes red the third thing on this page — a
-# Sunday, an anniversary source, and now a holiday. The legend separates two of
-# them; a glance separates none.
-HOLIDAY_PX = 32
-HOLIDAY_H = 46         # one line plus the air under it
-HOLIDAY_LINE_H = 38    # every further line of a name that wraps
+# It still stands above everything else of the day, turns the badge red, and is
+# never cut. It costs 84 px instead of 46, which is free on a day that holds
+# nothing else (badge floor 98 px).
+HOLIDAY_PX = TITLE_PX
+HOLIDAY_H = ENTRY_H
+HOLIDAY_LINE_H = ENTRY_LINE_H
 
 # **The holiday line is measured against the font file, not estimated** — and
 # that is a correction, not a preference [2026-09-01, am ersten Wandbild
@@ -260,51 +250,31 @@ HOLIDAY_LINE_H = 38    # every further line of a name that wraps
 # the way this fails is a day block growing into the next one.
 HOLIDAY_CHAR_RATIO = 0.676
 
-# --- the waste collection line (P52) ------------------------------------------
-# **A fourth kind: the waste calendar** [Festlegung P52, 2026-09-03, Wolfgang:
-# „analog zu Feiertag - allerdings keine Färbung für den Tag … Die Schriftfarbe
-# für den Mülleintrag soll in sattem grün sein"].
-#
-# It is the holiday line with two differences, and both were asked for:
+# --- the waste collection entry (P52, redrawn by P58) -------------------------
+# **A fourth kind: the waste calendar** [Festlegung P52, 2026-09-03, Wolfgang].
+# It began as the holiday line in green, without a time and without a bar. Since
+# P58 [2026-12-27, Wolfgang: „Uhrzeit 06:00 … grüner Strich davor"] it is **drawn
+# like an appointment**: bar, time, title, 84 px, sorted by the clock among the
+# others. What P52 decided and P58 kept:
 #
 #   * **the badge stays black.** A collection is not what the day *is* — nobody
-#     has the day off because the bin goes out, and the household reads a red
-#     badge as "no work today". Red already says three things on this page
-#     (Sunday, the anniversary source, a holiday); a fourth would leave it
-#     saying nothing in particular;
-#   * **green**, off the palette like every colour on this page — any other
-#     tone is dithered out of these six and a 32 px line of dithered near-green
-#     is a speckle [P23, P28]. ⚠ Green is also an appointment colour: on the
-#     wall it is a member of the household. The two are told apart by **form** —
-#     a line of its own, no time, no bar — and by nothing else, because there is
-#     no legend row to help [P52, Wolfgang: „keine Legende"].
+#     has the day off because the bin goes out;
+#   * **the text is green and bold.** Green is also a household colour, so the
+#     bar is hollow — green edge, white inside [P58, Wolfgang] — where a
+#     person's is filled. There is still no legend row to help;
+#   * **every collection of one day stands in one entry.** The source hands out
+#     one all-day event per waste type; "Biomüll · Grüne Tonne" is one errand;
+#   * it is neither hidden as "past" nor dropped when a day is cut.
 #
-# **Every collection of one day stands in one line** [P52, Wolfgang:
-# „zusammenfassen, eine Zeile"]. The source hands out one all-day event per
-# waste type, so a day with two bins would open two lines of 46 px and a day
-# with four would open 184 px where 46 are budgeted — the block would grow into
-# the next day. "Biomüll · Grüne Tonne" is one statement about the day.
-#
-# ⚠ **These data never exercise it, and that is measured rather than assumed.**
-# Over the whole horizon the source publishes (3.9.–28.12.2026, measured
-# 3.9.2026 against the running entity): **30 collections on 30 distinct days**,
-# never two on one day — the closest pair is consecutive days, Thursday
-# Biomüll and Friday Grüne Tonne. An earlier note here read the 19 events of
-# the window 3.9.–15.11. as evidence that this household's four "regularly
-# fall together"; they fall on 19 distinct days. The join stays as a precaution
-# against a collection schedule that combines bins — many do — but it has
-# never yet put two names on one line of this wall.
-#
-# What does not fit wraps, measured against the font file like every other line
-# here.
-WASTE_PX = 32
-WASTE_H = 46           # one line plus the air under it
-WASTE_LINE_H = 38      # every further line of a day that wraps
+# The time is the household's, not the source's: the source publishes all-day
+# entries, so the hour comes from the configuration (``waste_time``) and applies
+# to every collection. ``const.py`` holds the same default for the integration.
+DEFAULT_WASTE_TIME = "06:00"
+WASTE_COLOR = "green"
 
-# The wrap ratio is a **measurement of the bold face** at this size, not a
-# decision, so it is the holiday line's — same file, same size. The heights
-# above are decisions and stand as their own numbers: either line may be
-# re-decided without dragging the other with it.
+# Same size as any title, but the **bold** face, which is wider — so it has its
+# own wrap measurement, and its fallback ratio is the holiday line's (same file,
+# same size).
 WASTE_CHAR_RATIO = HOLIDAY_CHAR_RATIO
 
 # What stands between two types on one line. The wall already separates with
@@ -381,7 +351,7 @@ KIND_HOLIDAYS = "holidays"
 
 # **A fourth kind: waste collection** [Festlegung P52, 2026-09-03]. Like a
 # holiday it is *about* the day rather than *of* it — but it does not colour the
-# day, and it wears green. See the waste line above.
+# day, and it wears green. See the waste entry above.
 KIND_WASTE = "waste"
 KINDS = (KIND_EVENTS, KIND_BIRTHDAYS, KIND_HOLIDAYS, KIND_WASTE)
 
@@ -425,6 +395,8 @@ class Entry:
     # one. It is what lets ``build_days`` recognise the two ends of the same
     # span after the day-by-day filtering has run [P46].
     span_key: str = ""
+    # The day's bins [P58]: green bold type, and never cut off a full day.
+    waste: bool = False
 
     @property
     def height(self) -> int:
@@ -437,6 +409,7 @@ class Entry:
             "location": self.location,
             "color": self.color,
             "all_day": self.all_day,
+            "waste": self.waste,
             "height": self.height,
         }
 
@@ -445,39 +418,21 @@ class Entry:
 class Holiday:
     """What the day *is*, drawn above what happens on it [P48].
 
-    Not an :class:`Entry`: it has no time column and no colour bar, and it is
-    never spanned across days. A holiday calendar hands out one all-day event
+    Drawn with an entry's measurements since P59, but not an :class:`Entry`: it
+    turns the badge red, stands above them all, and is never cut or spanned. A holiday calendar hands out one all-day event
     per holiday, and the two German cases that look multi-day — school holidays,
     a bridging day — are a different list that belongs in an ordinary source.
     """
 
     lines: list[str]
+    time_text: str = ""
 
     @property
     def height(self) -> int:
         return HOLIDAY_H + HOLIDAY_LINE_H * (max(len(self.lines), 1) - 1)
 
     def as_dict(self) -> dict[str, Any]:
-        return {"lines": self.lines, "height": self.height}
-
-
-@dataclass
-class Waste:
-    """What goes out on this day, in one line [P52].
-
-    One object per **day**, not per event: the collections of a day are folded
-    into a single line before this is built, because that is the one decision
-    that makes the line worth its 46 px on a household with four bins.
-    """
-
-    lines: list[str]
-
-    @property
-    def height(self) -> int:
-        return WASTE_H + WASTE_LINE_H * (max(len(self.lines), 1) - 1)
-
-    def as_dict(self) -> dict[str, Any]:
-        return {"lines": self.lines, "height": self.height}
+        return {"time": self.time_text, "lines": self.lines, "height": self.height}
 
 
 @dataclass
@@ -490,9 +445,6 @@ class Day:
     # above the appointments and turn the badge red; a day that holds nothing
     # but one of these is still not an empty day.
     holidays: list[Holiday] = field(default_factory=list)
-    # What goes out on this day, folded into one line [P52]. Unlike a holiday it
-    # leaves the badge black; a day that carries nothing else is still not empty.
-    waste: Waste | None = None
     today: bool = False
     cut: int = 0  # appointments that had to be dropped to make it fit
     # Both out of the catalogue, never sliced off the long form in code: "Mo"
@@ -515,7 +467,6 @@ class Day:
         """What stands beside the badge. Zero on an empty day."""
         return (
             sum(holiday.height for holiday in self.holidays)
-            + (self.waste.height if self.waste else 0)
             + sum(entry.height for entry in self.entries)
             + (CUT_H if self.cut else 0)
         )
@@ -577,9 +528,8 @@ class Day:
             "weekday": self.weekday_text,
             "month": self.month_text,
             "holidays": [holiday.as_dict() for holiday in self.holidays],
-            "waste": self.waste.as_dict() if self.waste else None,
             "entries": [entry.as_dict() for entry in self.entries],
-            "empty": not self.entries and not self.holidays and self.waste is None,
+            "empty": not self.entries and not self.holidays,
             "today": self.today,
             "sunday": self.sunday,
             "red": self.red,
@@ -658,23 +608,13 @@ TITLE_CHAR_RATIO = 0.642
 # ratio claimed.
 TITLE_CHARS = max(round(TITLE_W / (TITLE_CHAR_RATIO * TITLE_PX)), 1)
 
-# A holiday name gets the **whole** body, because it gives up the time column
-# it would otherwise stand beside [P48]: 673 px against the title's 458, which
-# is 40 characters against 27. "1. Weihnachtsfeiertag" is 21 and the longest
-# German public holiday, "Tag der Deutschen Einheit", is 25 — but the wrap is
-# measured rather than assumed, because the list is whatever calendar the
-# household subscribes to, and a name that wraps has to raise the badge with it.
-HOLIDAY_W = COLUMN_W - RAIL_W  # 673
+# A holiday name runs in the title column since P59: 458 px, bold.
+# "1. Weihnachtsfeiertag" fits on one line, "Tag der Deutschen Einheit" takes two.
 # Only reached when the font is missing; see ``HOLIDAY_CHAR_RATIO``.
-HOLIDAY_CHARS = max(round(HOLIDAY_W / (HOLIDAY_CHAR_RATIO * HOLIDAY_PX)), 1)
+HOLIDAY_CHARS = max(round(TITLE_W / (HOLIDAY_CHAR_RATIO * HOLIDAY_PX)), 1)
 
-# A waste line gives up the time column exactly as a holiday does, so it has the
-# same body to run in. It needs it: four types separated by " · " are longer
-# than any German holiday name, which is why the aliases were kept short when
-# the source was configured (``muellkalender/muellkalender-konfiguration.md``).
-WASTE_W = COLUMN_W - RAIL_W  # 673
 # Only reached when the font is missing; see ``WASTE_CHAR_RATIO``.
-WASTE_CHARS = max(round(WASTE_W / (WASTE_CHAR_RATIO * WASTE_PX)), 1)
+WASTE_CHARS = max(round(TITLE_W / (WASTE_CHAR_RATIO * TITLE_PX)), 1)
 
 _faces: dict[tuple[tuple[str, ...], int], Any] = {}
 
@@ -742,17 +682,17 @@ def title_lines(text: str, width: int = TITLE_W) -> list[str]:
     return measured_lines(text, width, _face(DEJAVU_BOOK_CANDIDATES, TITLE_PX), TITLE_CHARS)
 
 
-def holiday_lines(text: str, width: int = HOLIDAY_W) -> list[str]:
+def holiday_lines(text: str, width: int = TITLE_W) -> list[str]:
     """Wrap a holiday name the way Chromium will break it — bold face [P48a]."""
     return measured_lines(
         text, width, _face(DEJAVU_BOLD_CANDIDATES, HOLIDAY_PX), HOLIDAY_CHARS
     )
 
 
-def waste_lines(text: str, width: int = WASTE_W) -> list[str]:
+def waste_lines(text: str, width: int = TITLE_W) -> list[str]:
     """Wrap a day's collections the way Chromium will break them — bold [P52]."""
     return measured_lines(
-        text, width, _face(DEJAVU_BOLD_CANDIDATES, WASTE_PX), WASTE_CHARS
+        text, width, _face(DEJAVU_BOLD_CANDIDATES, TITLE_PX), WASTE_CHARS
     )
 
 
@@ -877,6 +817,7 @@ def build_days(
     horizon: date | None = None,
     show_empty_days: bool = True,
     show_past_today: bool = False,
+    waste_time: Any = DEFAULT_WASTE_TIME,
     text: Any = None,
 ) -> list[Day]:
     """Turn the render document's raw events into ordered, measured day blocks.
@@ -887,9 +828,9 @@ def build_days(
     say = text or (lambda key, **fields: key)
     by_day: dict[date, list[Entry]] = {}
     names: dict[date, list[Holiday]] = {}
-    # Waste is gathered as **plain names per day** and only turned into a line
-    # once every source has been read [P52]: the whole point of the fourth kind
-    # is that a day gets one line, and two sources feeding the same day would
+    # Waste is gathered as **plain names per day** and only turned into an
+    # entry once every source has been read [P52]: the whole point of the fourth
+    # kind is that a day gets one of them, and two sources feeding the same day would
     # otherwise each build their own.
     bins: dict[date, list[str]] = {}
 
@@ -914,36 +855,35 @@ def build_days(
 
     spans = _collapse_spans(by_day)
 
-    # One line per day, in the order the calendar handed the types over.
-    waste_by_day = {
-        day: Waste(lines=waste_lines(WASTE_SEPARATOR.join(what)))
-        for day, what in bins.items()
-        if what
-    }
+    # One entry per day, in the order the calendar handed the types over. Added
+    # after the past-appointment filter has run, and that is deliberate: at 06:01
+    # "hide today's past entries" would take it off the wall while the bin is
+    # still in the yard [P52].
+    collected_at = read_clock(waste_time)
+    for day, what in bins.items():
+        if what:
+            by_day.setdefault(day, []).append(_waste_entry(day, what, collected_at, say))
 
     # The run of days is gapless *between* appointments, not after the last one:
     # trailing empty days are filler, and filler is measured in appointments
     # that did not fit.
     covered = [day for covered_days, _ in spans.values() for day in covered_days]
-    last = max([*by_day, *covered, *names, *waste_by_day] or [today])
+    last = max([*by_day, *covered, *names] or [today])
     days: list[Day] = []
     cursor = today
     while cursor <= last:
         entries = sorted(by_day.get(cursor, []), key=lambda item: item.sort_key)
         holidays = names.get(cursor, [])
-        waste = waste_by_day.get(cursor)
         touching = {key: hex_ for key, (_, hex_) in _touching(spans, cursor).items()}
         # A day a span merely runs through carries no entry any more, but the
         # stripe has to cross it — so it is never dropped as "empty". Neither is
-        # a day that only a holiday name stands on [P48], nor one that only puts
-        # the bins out [P52].
-        if entries or holidays or waste or touching or show_empty_days or cursor == today:
+        # a day that only a holiday name stands on [P48].
+        if entries or holidays or touching or show_empty_days or cursor == today:
             days.append(
                 Day(
                     day=cursor,
                     entries=entries,
                     holidays=holidays,
-                    waste=waste,
                     today=cursor == today,
                     weekday_text=say(f"weekday_short.{cursor.weekday()}"),
                     month_text=(
@@ -1150,13 +1090,15 @@ def _holidays_for(raw: dict[str, Any], say: Any) -> list[tuple[date, Holiday]]:
     if start is None:
         return []
     summary = str(raw.get("summary") or "").strip() or say("calendar.untitled")
-    return [(_local_date(start[0]), Holiday(lines=holiday_lines(summary)))]
+    # "All day" whatever the feed wrote: a holiday is the whole day [P59].
+    holiday = Holiday(lines=holiday_lines(summary), time_text=say("calendar.all_day"))
+    return [(_local_date(start[0]), holiday)]
 
 
 def _waste_for(raw: dict[str, Any], say: Any) -> list[tuple[date, str]]:
     """One raw event from a waste calendar → the day and what goes out [P52].
 
-    It hands back a **name**, not a finished line: the collections of a day are
+    It hands back a **name**, not a finished entry: the collections of a day are
     folded together in :func:`build_days` once every source has been read.
 
     Otherwise the holiday rules apply unchanged, and for the same reasons: only
@@ -1170,6 +1112,32 @@ def _waste_for(raw: dict[str, Any], say: Any) -> list[tuple[date, str]]:
         return []
     what = str(raw.get("summary") or "").strip() or say("calendar.untitled")
     return [(_local_date(start[0]), what)]
+
+
+def read_clock(value: Any) -> time:
+    """``"06:00"`` → a time of day; anything unreadable → the default.
+
+    An integration older than 0.25.0 does not send the field at all, and a wall
+    without its bin day is worse than one that names the default hour.
+    """
+    try:
+        return time.fromisoformat(str(value or "").strip()).replace(tzinfo=None)
+    except ValueError:
+        return time.fromisoformat(DEFAULT_WASTE_TIME)
+
+
+def _waste_entry(day: date, what: list[str], at: time, say: Any) -> Entry:
+    """Everything that goes out on ``day``, as one appointment [P58]."""
+    summary = WASTE_SEPARATOR.join(what)
+    when = _clock(datetime.combine(day, at), say)
+    return Entry(
+        time_text=when,
+        title_lines=waste_lines(summary),
+        location="",
+        color=COLORS[WASTE_COLOR],
+        sort_key=(1, when, _fold(summary)),
+        waste=True,
+    )
 
 
 def _timed_days(start: datetime | date, end: datetime | date | None) -> list[date]:
@@ -1443,15 +1411,19 @@ def _fit(day: Day, column_h: int) -> Day | None:
         return day
     kept = list(day.entries)
     dropped = 0
-    while kept and replace(day, entries=kept, cut=dropped + 1).height > column_h:
-        kept.pop()
+    while replace(day, entries=kept, cut=dropped + 1).height > column_h:
+        # From the back, but never the bins [P52]: a busy day is exactly the day
+        # somebody forgets them.
+        last = next((n for n in reversed(range(len(kept))) if not kept[n].waste), None)
+        if last is None:
+            break
+        kept.pop(last)
         dropped += 1
     # A day whose every appointment had to go is still a day when it carries a
     # holiday name: dropping the block would take the red badge and the name
     # with it, and the run of days would lose Christmas because too much was
-    # happening on it [P48]. The same holds for the bins [P52] — a busy day is
-    # exactly the day somebody forgets them.
-    if not kept and not day.holidays and day.waste is None:
+    # happening on it [P48]. The bins are still in ``kept`` by themselves.
+    if not kept and not day.holidays:
         return None
     return replace(day, entries=kept, cut=dropped)
 
@@ -1575,6 +1547,7 @@ def build_page(
         horizon=today + timedelta(days=horizon_days),
         show_empty_days=bool(section.get("show_empty_days", True)),
         show_past_today=bool(section.get("show_past_today", False)),
+        waste_time=section.get("waste_time"),
         text=say,
     )
 
@@ -1600,13 +1573,12 @@ def build_page(
     # foot line of their own; nothing in the product does.
     # **Neither a holiday source nor a waste source is in the legend**
     # [Festlegung P48, and P52: „keine Legende"]: the legend says whose
-    # appointment wears which colour, and neither of these is anybody's. They
-    # have no bar to explain, so a chip beside the name would point at nothing
-    # on the page — and it would cost the third column a 36 px line of foot.
+    # appointment wears which colour, and neither of these is anybody's — and a
+    # row would cost the third column 36 px of foot.
     #
-    # ⚠ For waste that is a knowing cost, not an oversight: its green is also a
-    # household colour, and without a row the only thing telling the two apart
-    # is the form of the line.
+    # ⚠ For waste that is a knowing cost, not an oversight: since P58 it has a
+    # green bar, and green is also a household colour. What tells the two apart
+    # is that this one is hollow, and the green bold type.
     rows = legend_lines(
         [
             {"label": source.label, "hex": source.hex}
@@ -1637,16 +1609,16 @@ def build_page(
         head_h=HEAD_H,
         column_h=COLUMN_H,
         shown_days=len(shown),
-        shown_entries=sum(len(day.entries) for day in shown),
+        shown_entries=sum(not entry.waste for day in shown for entry in day.entries),
         # Counted separately from the entries, because it is not one [P48]: it
         # is also the only way to tell from a run's log whether a holiday
         # calendar reached the page at all — it is in no legend, so the source
         # count says nothing about it.
         shown_holidays=sum(len(day.holidays) for day in shown),
         # Days that carry a collection, not collections — they are folded into
-        # one line by then, and the number a reader checks is "did the waste
+        # one entry by then, and the number a reader checks is "did the waste
         # calendar reach the page at all" [P51's lesson, P52's line].
-        shown_waste=sum(1 for day in shown if day.waste),
+        shown_waste=sum(any(entry.waste for entry in day.entries) for day in shown),
         dropped_days=len(days) - len(shown),
         cut_entries=sum(day.cut for day in shown),
         sources=len(sources),

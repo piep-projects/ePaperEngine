@@ -101,8 +101,8 @@ const CALENDAR_COLORS = {
 // waste collection schedule (const.py CALENDAR_KINDS). "birthdays" adds the
 // year count, the single start time and the exemption from the "hide today's
 // past entries" filter; "holidays" turns the day's badge red and puts the name
-// in a line of its own [P48]; "waste" writes what goes out in one green line
-// and leaves the badge black [P52]. Neither of the last two has a colour to
+// above the appointments [P48, P59]; "waste" writes what goes out in one green entry
+// at the configured time and leaves the badge black [P52, P58]. Neither of the last two has a colour to
 // pick — they belong to nobody.
 const CALENDAR_KINDS = ["events", "birthdays", "holidays", "waste"];
 // The two kinds that say something *about* the day rather than being *of* it.
@@ -1709,6 +1709,11 @@ class EPaperEnginePanel extends HTMLElement {
           <label for="calendar-past-today">${esc(t("panel.calendar.past_today"))}</label>
         </div>
         <div class="muted">${esc(t("panel.calendar.past_today.hint"))}</div>
+        <label for="calendar-waste-time">${esc(t("panel.calendar.waste_time"))}</label>
+        <div class="inline">
+          <input type="time" id="calendar-waste-time" value="${esc(cal.waste_time || "06:00")}" ${lock}>
+        </div>
+        <div class="muted">${esc(t("panel.calendar.waste_time.hint"))}</div>
         <div class="actions"><button class="primary" data-save="calendar" ${lock}>${esc(t("common.save"))}</button></div>
       </div>
     `;
@@ -2507,6 +2512,9 @@ class EPaperEnginePanel extends HTMLElement {
       const past = root.querySelector("#calendar-past-today");
       if (empty) this._draft.calendar.show_empty_days = !!empty.checked;
       if (past) this._draft.calendar.show_past_today = !!past.checked;
+      // A cleared time field reads as "" — keep what was there.
+      const wasteTime = root.querySelector("#calendar-waste-time");
+      if (wasteTime && wasteTime.value) this._draft.calendar.waste_time = wasteTime.value;
       const auto = root.querySelector("#calendar-anniv-auto");
       if (auto) this._draft.calendar.anniversary_writeback = !!auto.checked;
       const mirrorAuto = root.querySelector("#calendar-mirror-auto");
