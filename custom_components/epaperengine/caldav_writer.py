@@ -14,10 +14,10 @@ cache — so there is no sync cycle to ride in the other direction.
 
 **No second set of credentials** [P42, Wolfgang's objection]. The CalDAV config
 entry already carries ``url``/``username``/``password``, and
-``entry.runtime_data`` is the finished, authenticated ``DAVClient``
-(``type CalDavConfigEntry = ConfigEntry[caldav.DAVClient]``). The price is an
+``entry.runtime_data`` holds the finished, authenticated ``DAVClient``
+(directly, or as ``CalDavData.client``, seen in 2026.12.3). The price is an
 undocumented coupling to somebody else's integration — but it breaks *visibly*:
-if ``runtime_data`` ever stops being a client, the first call raises here
+if neither is there any more, the first call raises here
 instead of writing nonsense.
 
 **The library is never imported.** ``caldav`` pulls in ``lxml``, a C extension,
@@ -129,6 +129,10 @@ def _client(entry: Any) -> Any:
     argument for accepting it was that it fails where somebody can see it.
     """
     client = getattr(entry, "runtime_data", None)
+    if not hasattr(client, "principal"):
+        # Home Assistant used to store the client itself; now it is wrapped in a
+        # ``CalDavData(client, calendars)`` [read on ha-test1, 2026.12.3].
+        client = getattr(client, "client", None)
     if client is None or not hasattr(client, "principal"):
         raise WriteBackError(
             "The CalDAV integration is not loaded, or no longer hands out a "

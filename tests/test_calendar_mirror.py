@@ -363,6 +363,20 @@ class TestAtTheClock(unittest.TestCase):
         self.assertEqual(cm.read_clock("05:45"), time(5, 45))
 
 
+class TestTheBorrowedClient(unittest.TestCase):
+    """What the CalDAV integration keeps on its entry changed under us [P60]."""
+
+    def test_both_shapes_are_understood(self) -> None:
+        client = FakeClient(FakeCalendar([], []))
+        for data in (client, types.SimpleNamespace(client=client, calendars=[])):
+            self.assertIs(cm._client(types.SimpleNamespace(runtime_data=data)), client)
+
+    def test_anything_else_is_refused_out_loud(self) -> None:
+        for data in (None, types.SimpleNamespace(), types.SimpleNamespace(client=None)):
+            with self.assertRaises(cm.WriteBackError):
+                cm._client(types.SimpleNamespace(runtime_data=data))
+
+
 class TestThePlan(unittest.TestCase):
     def _wanted(self, *summaries: str) -> list[cm.Wanted]:
         return cm.wanted_from_events(
