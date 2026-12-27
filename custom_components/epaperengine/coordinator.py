@@ -37,14 +37,17 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import caldav_writer, calendar_mirror, mediapath
+from . import caldav_writer, calendar_fetch, calendar_mirror, mediapath
 from .addon import AddonClient, AddonError
 from .const import (
     ANNIVERSARY_SYNC_HOUR,
     ANNIVERSARY_SYNC_MINUTE,
     CALENDAR_KIND_BIRTHDAYS,
     CALENDAR_KINDS_ABOUT_THE_DAY,
+    CALENDAR_QUERY_BUDGET_S,
+    CALENDAR_REFRESH_BUDGET_S,
     CALENDAR_REFRESH_MIN_GAP_S,
+    CALENDAR_TIMEOUT_S,
     DEFAULT_ANNIVERSARY_WRITEBACK,
     DEFAULT_CALENDAR_DAYS_BIRTHDAYS,
     DEFAULT_CALENDAR_DAYS_EVENTS,
@@ -849,6 +852,11 @@ class EPaperEngineCoordinator:
         calendar into a quiet hole in the wall. One call each turns it into a
         named line under the header.
 
+        **One after the other, on purpose** [P57]: two calendars of one CalDAV
+        account asked at the same time cost 30 s instead of 3, because each new
+        connection can stall (``calendar_fetch.py``). Each has
+        ``CALENDAR_TIMEOUT_S``, so a hanging one is left out and named.
+
         ``refresh`` runs ``homeassistant.update_entity`` first. Not optional in
         practice: a Remote Calendar over a published ICS polls every 24 h
         (kalenderkonzept §8), and without this the wall reliably shows
@@ -873,10 +881,8 @@ class EPaperEngineCoordinator:
         # birthday — a 09:00–09:15 entry — would be gone from the wall by 09:16
         # whatever the "show past entries" switch says.
         start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        events: dict[str, list[dict[str, Any]]] = {}
-        failed: dict[str, str] = {}
+        days_for: dict[str, int] = {}
         for source in sources:
-            entity_id = str(source["entity_id"])
             # Holidays and waste collection use the appointment window rather
             # than one of their own [P48, P52]: the page's horizon is
             # ``query_days_events`` whatever the source, so a separate setting
@@ -885,33 +891,40 @@ class EPaperEngineCoordinator:
             # (``calendar_mirror.MIRROR_DAYS``) — the anniversary window is the exception because
             # one wants notice enough to buy a present, and it is already capped
             # by the same horizon.
-            days = (
+            days_for[str(source["entity_id"])] = int(
                 section.get("query_days_birthdays") or DEFAULT_CALENDAR_DAYS_BIRTHDAYS
                 if source.get("kind") == CALENDAR_KIND_BIRTHDAYS
                 else section.get("query_days_events") or DEFAULT_CALENDAR_DAYS_EVENTS
             )
-            try:
-                answer = await self.hass.services.async_call(
-                    "calendar",
-                    "get_events",
-                    {
-                        "entity_id": entity_id,
-                        "start_date_time": start.isoformat(),
-                        "end_date_time": (start + timedelta(days=int(days))).isoformat(),
-                    },
-                    blocking=True,
-                    return_response=True,
-                )
-            except Exception as err:  # noqa: BLE001 - one dead source must not stop the wall
-                _LOGGER.warning("Calendar %s did not answer: %s", entity_id, err)
-                failed[entity_id] = f"{type(err).__name__}: {err}"
-                continue
-            entry = (answer or {}).get(entity_id) or {}
-            events[entity_id] = list(entry.get("events") or [])
+
+        async def _ask(entity_id: str) -> list[dict[str, Any]]:
+            end = start + timedelta(days=days_for[entity_id])
+            answer = await self.hass.services.async_call(
+                "calendar",
+                "get_events",
+                {
+                    "entity_id": entity_id,
+                    "start_date_time": start.isoformat(),
+                    "end_date_time": end.isoformat(),
+                },
+                blocking=True,
+                return_response=True,
+            )
+            return list(((answer or {}).get(entity_id) or {}).get("events") or [])
+
+        events, failed = await calendar_fetch.ask_each(
+            days_for, _ask, timeout_s=CALENDAR_TIMEOUT_S, budget_s=CALENDAR_QUERY_BUDGET_S
+        )
+        for entity_id, why in failed.items():
+            _LOGGER.warning("Calendar %s did not answer: %s", entity_id, why)
         return events, failed
 
     async def _async_refresh_calendars(self, entity_ids: list[str]) -> None:
         """``homeassistant.update_entity`` on the sources, best effort.
+
+        One call per source rather than one for all [P57]: Home Assistant
+        updates the entities of a single call at the same time, which opens a
+        connection for each of them.
 
         Skipped when the sources were pulled less than
         ``CALENDAR_REFRESH_MIN_GAP_S`` ago: "Sync now" pulls them itself and then
@@ -930,15 +943,21 @@ class EPaperEngineCoordinator:
         # Stamped before the call, not after: a source that times out must not
         # turn into a retry loop.
         self._calendar_refreshed_at = now
-        try:
+
+        async def _update(entity_id: str) -> None:
             await self.hass.services.async_call(
-                "homeassistant",
-                "update_entity",
-                {"entity_id": entity_ids},
-                blocking=True,
+                "homeassistant", "update_entity", {"entity_id": entity_id}, blocking=True
             )
-        except Exception as err:  # noqa: BLE001 - a stale calendar beats no calendar
-            _LOGGER.debug("Could not refresh the calendar sources: %s", err)
+
+        _done, failed = await calendar_fetch.ask_each(
+            entity_ids,
+            _update,
+            timeout_s=CALENDAR_TIMEOUT_S,
+            budget_s=CALENDAR_REFRESH_BUDGET_S,
+        )
+        for entity_id, why in failed.items():
+            # A stale calendar beats no calendar.
+            _LOGGER.debug("Could not refresh %s: %s", entity_id, why)
 
     async def async_calendar_probe(self) -> dict[str, Any]:
         """What the panel's source table shows: entries per source, or the error.

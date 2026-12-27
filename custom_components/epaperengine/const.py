@@ -185,6 +185,16 @@ DISPLAY_PROBE_INTERVAL_MIN: Final = 15
 # refresh comes from the timed net, 15 minutes apart.
 CALENDAR_REFRESH_MIN_GAP_S: Final = 30
 
+# An emergency brake, not a budget: the wall looks every 15 minutes and can wait
+# a minute, but a calendar that never answers must not take the page with it.
+# The calendars are asked one after the other (``calendar_fetch.py`` says why), so
+# the two stages carry a budget as well: refreshing is a courtesy and gets less,
+# the query is what the page is made of. Together they have to stay below the
+# add-on's ``RENDER_DATA_TIMEOUT_S`` (guarded by a test).
+CALENDAR_TIMEOUT_S: Final = 60
+CALENDAR_REFRESH_BUDGET_S: Final = 60
+CALENDAR_QUERY_BUDGET_S: Final = 100
+
 # --- Anniversary write-back (P42, Festlegung 2026-09-02) ----------------------
 # When the daily run happens, and why it is a *time of day* rather than an
 # interval. Measured at the source, not chosen by taste: ``caldav_writer``

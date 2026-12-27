@@ -84,6 +84,14 @@ SUPERVISOR_TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
 # supervisor itself; .1 is the bridge gateway and refuses the connection.
 API_BASES = ("http://supervisor/core/api", "http://172.30.32.2/core/api")
 
+# How long one call into Home Assistant may take. The render document gets its
+# own, much longer limit: collecting it means asking every calendar, and the
+# integration has its own budgets for that (``CALENDAR_REFRESH_BUDGET_S`` plus
+# ``CALENDAR_QUERY_BUDGET_S``). It was 30 s for everything until 0.24.2, and
+# two slow CalDAV calendars were enough to lose the page [measured 2026-12-27].
+API_TIMEOUT_S = 30
+RENDER_DATA_TIMEOUT_S = 180
+
 
 @dataclass
 class Outcome:
@@ -141,7 +149,11 @@ class Engine:
 
     # --- Home Assistant -------------------------------------------------------
     async def _call(
-        self, session: aiohttp.ClientSession, path: str, payload: dict[str, Any]
+        self,
+        session: aiohttp.ClientSession,
+        path: str,
+        payload: dict[str, Any],
+        timeout_s: float = API_TIMEOUT_S,
     ) -> Any:
         """POST to the HA core API through the supervisor proxy."""
         bases = [self._api_base] if self._api_base else list(API_BASES)
@@ -156,7 +168,7 @@ class Engine:
                     f"{base}{path}",
                     json=payload,
                     headers={"Authorization": f"Bearer {SUPERVISOR_TOKEN}"},
-                    timeout=aiohttp.ClientTimeout(total=30),
+                    timeout=aiohttp.ClientTimeout(total=timeout_s),
                 ) as resp:
                     body = await resp.text()
                     if resp.status >= 400:
@@ -180,7 +192,10 @@ class Engine:
         carries service data only, and a flag in there earns a 400.
         """
         res = await self._call(
-            session, "/services/epaperengine/get_render_data?return_response", {}
+            session,
+            "/services/epaperengine/get_render_data?return_response",
+            {},
+            timeout_s=RENDER_DATA_TIMEOUT_S,
         )
         return dict((res or {}).get("service_response") or {})
 
