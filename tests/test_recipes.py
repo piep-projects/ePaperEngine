@@ -23,12 +23,15 @@ are stubbed in ``sys.modules`` before the import — the same trade
 
 from __future__ import annotations
 
+import asyncio
+import datetime
 import gzip
 import json
 import pathlib
 import sys
 import types
 import unittest
+from unittest import mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -309,6 +312,123 @@ class TestIndex(unittest.TestCase):
             paprika.category_names([{"uid": "c1", "name": "Baking"}, {"uid": "c2"}]),
             {"c1": "Baking"},
         )
+
+
+class _FakeClient:
+    """Stands in for ``PaprikaClient``; an exception as an answer is raised."""
+
+    def __init__(self, answers: dict[str, object]) -> None:
+        self.answers = answers
+        self.asked: list[str] = []
+        self.asked_categories = False
+
+    async def async_index(self) -> dict[str, str]:
+        return {uid: "new" for uid in self.answers}
+
+    async def async_recipe(self, uid: str) -> object:
+        self.asked.append(uid)
+        answer = self.answers[uid]
+        if isinstance(answer, Exception):
+            raise answer
+        return paprika.trim_recipe({"uid": uid, "name": answer})
+
+    async def async_categories(self) -> dict[str, str]:
+        self.asked_categories = True
+        return {}
+
+
+class TestSyncSurvivesARecipe(unittest.TestCase):
+    """Measured 2026-12-27 on ha-test1: one recipe Paprika did not answer
+    failed twelve syncs out of twelve, threw away whatever had been fetched
+    before it, and left ``error`` empty in the panel."""
+
+    def _sync(self, client: _FakeClient, **document: object):
+        cache = recipes.RecipeCache(None, lambda: {"username": "u", "password": "p"})
+        cache.document.update(synced_at="before", **document)
+
+        async def save() -> None:
+            pass
+
+        cache._async_save = save
+        now = datetime.datetime(2026, 12, 27, tzinfo=datetime.timezone.utc)
+        with (
+            mock.patch.object(recipes, "PaprikaClient", lambda *a: client),
+            mock.patch.object(recipes, "async_get_clientsession", lambda hass: None),
+            mock.patch.object(recipes, "DETAIL_PAUSE_S", 0),
+            mock.patch.object(recipes.dt_util, "utcnow", lambda: now),
+            self.assertLogs(recipes._LOGGER, "INFO") as logs,
+        ):
+            status = asyncio.run(cache.async_sync())
+        return cache, status, "\n".join(logs.output)
+
+    def test_the_others_arrive_and_the_failure_is_named(self) -> None:
+        client = _FakeClient({"a": "A", "bad": paprika.PaprikaError("silence"), "c": "C"})
+        cache, status, logs = self._sync(client)
+        self.assertEqual(set(cache.document["recipes"]), {"a", "c"})
+        self.assertEqual((status["fetched"], status["pending"]), (2, 1))
+        self.assertIn("silence", status["error"])
+        self.assertIn("bad", logs)
+        self.assertNotEqual(status["synced_at"], "before")
+
+    def test_the_cached_version_stays(self) -> None:
+        old = {"uid": "bad", "name": "Old", "hash": "old"}
+        client = _FakeClient({"bad": paprika.PaprikaError("silence")})
+        cache, _status, logs = self._sync(client, recipes={"bad": old})
+        self.assertEqual(cache.document["recipes"]["bad"], old)
+        self.assertIn("Old", logs)
+
+    def test_an_outage_stops_the_run_but_keeps_what_arrived(self) -> None:
+        dead = {f"x{n}": paprika.PaprikaError("silence") for n in range(6)}
+        client = _FakeClient({"a": "A", **dead})
+        cache, status, _logs = self._sync(client)
+        self.assertEqual(len(client.asked), 1 + recipes.MAX_FAILURES_IN_A_ROW)
+        self.assertFalse(client.asked_categories)
+        self.assertEqual(set(cache.document["recipes"]), {"a"})
+        self.assertEqual((status["fetched"], status["pending"]), (1, 6))
+        self.assertEqual(status["synced_at"], "before")
+
+    def test_a_refused_login_stops_at_once(self) -> None:
+        client = _FakeClient({"x": paprika.PaprikaAuthError("no"), "y": "Y"})
+        self._sync(client)
+        self.assertEqual(client.asked, ["x"])
+
+    def test_last_times_failures_are_asked_last(self) -> None:
+        dead = {f"x{n}": paprika.PaprikaError("silence") for n in range(3)}
+        client = _FakeClient({**dead, "a": "A"})
+        cache, _status, _logs = self._sync(client, failed=dict.fromkeys(dead, "silence"))
+        self.assertEqual(client.asked[0], "a")
+        self.assertIn("a", cache.document["recipes"])
+
+    def test_a_clean_run_clears_the_error(self) -> None:
+        cache, status, _logs = self._sync(
+            _FakeClient({"a": "A"}), failed={"a": "silence"}, error="silence"
+        )
+        self.assertIsNone(status["error"])
+        self.assertEqual(cache.document["failed"], {})
+
+
+class TestTimeout(unittest.TestCase):
+    """aiohttp's total timeout is the bare ``TimeoutError``, no ``ClientError``."""
+
+    class _Session:
+        def get(self, *args: object, **kwargs: object):
+            return self
+
+        post = get
+
+        async def __aenter__(self):
+            raise TimeoutError
+
+        async def __aexit__(self, *args: object) -> None:
+            pass
+
+    def test_login_and_fetch_become_a_paprika_error(self) -> None:
+        client = paprika.PaprikaClient(self._Session(), "u", "p")
+        with self.assertRaisesRegex(paprika.PaprikaError, "no answer"):
+            asyncio.run(client.async_login())
+        client._token = "t"
+        with self.assertRaisesRegex(paprika.PaprikaError, "/sync/recipe/x/: no answer"):
+            asyncio.run(client.async_recipe("x"))
 
 
 if __name__ == "__main__":

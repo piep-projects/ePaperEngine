@@ -63,7 +63,8 @@ API_BASE = "https://www.paprikaapp.com/api/v2"
 # a client string that names a mobile app is the documented way through.
 USER_AGENT = "Paprika Recipe Manager 3/3.3.1 (iPhone; iOS 17.0)"
 
-TIMEOUT = aiohttp.ClientTimeout(total=45)
+TIMEOUT_S = 45
+TIMEOUT = aiohttp.ClientTimeout(total=TIMEOUT_S)
 
 # What the cooking view needs (FSD §9.2). Everything else the service sends —
 # photos, nutrition, ratings, source URLs — is dropped at the door rather than
@@ -227,6 +228,10 @@ class PaprikaClient:
                     )
         except aiohttp.ClientError as exc:
             raise PaprikaError(f"cannot reach Paprika: {exc}") from exc
+        except TimeoutError as exc:
+            # Not an ``aiohttp.ClientError``: the total timeout raises the bare
+            # built-in, and its text is empty.
+            raise PaprikaError(f"login: no answer within {TIMEOUT_S} s") from exc
 
         try:
             result = unwrap(decode(body))
@@ -270,6 +275,11 @@ class PaprikaClient:
                         )
             except aiohttp.ClientError as exc:
                 raise PaprikaError(f"{path}: {exc}") from exc
+            except TimeoutError as exc:
+                # See ``async_login``. Uncaught until 0.24.1: on ha-test1 one
+                # unanswered recipe killed every sync for days, and the panel
+                # went on showing no error at all [gemessen 2026-12-27].
+                raise PaprikaError(f"{path}: no answer within {TIMEOUT_S} s") from exc
             return unwrap(decode(body))
         raise PaprikaError(f"{path}: gave up after a retry")  # pragma: no cover
 

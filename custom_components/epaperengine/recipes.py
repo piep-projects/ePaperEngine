@@ -39,7 +39,7 @@ from homeassistant.util import dt as dt_util
 
 from . import recipe_layout
 from .const import STORAGE_VERSION, STORE_RECIPES
-from .paprika import TRASH_FIELD, PaprikaClient, PaprikaError
+from .paprika import TRASH_FIELD, PaprikaAuthError, PaprikaClient, PaprikaError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -49,6 +49,11 @@ _LOGGER = logging.getLogger(__name__)
 # of arriving as a burst — the cache reports how many are still missing.
 DETAIL_PAUSE_S = 0.15
 DETAIL_LIMIT = 400
+
+# One recipe the service does not answer is skipped; this many *in a row* is an
+# outage, and the sync stops instead of asking for the rest one timeout at a
+# time.
+MAX_FAILURES_IN_A_ROW = 3
 
 SEARCH_LIMIT = 40
 
@@ -195,6 +200,9 @@ def empty_document() -> dict[str, Any]:
         # deleted recipe forever, and the request budget is the one thing this
         # module exists to protect (FSD §9.2).
         "trashed": {},
+        # ``{uid: message}`` of the recipes the last sync could not fetch. The
+        # next one asks for them last, so they cannot block the others.
+        "failed": {},
         "error": None,
         "pending": 0,
     }
@@ -323,11 +331,33 @@ class RecipeCache:
             if trashed.get(uid) != digest
             and (uid not in recipes or str((recipes[uid] or {}).get("hash") or "") != digest)
         ]
-        pending = max(len(stale) - DETAIL_LIMIT, 0)
+        # What failed last time goes to the back of the queue: a few recipes the
+        # service never answers would otherwise trip the outage check below on
+        # every run, before any of the others had its turn.
+        known_bad = self.document.get("failed") or {}
+        stale.sort(key=lambda uid: uid in known_bad)
+        failed: dict[str, str] = {}
+        in_a_row = 0
+        aborted: str | None = None
+        attempted = 0
         fetched = 0
         binned = 0
         for uid in stale[:DETAIL_LIMIT]:
-            recipe = await client.async_recipe(uid)
+            attempted += 1
+            try:
+                recipe = await client.async_recipe(uid)
+            except PaprikaError as exc:
+                # The cached version, if there is one, stays: an old recipe is
+                # worth more on the wall than a gap.
+                name = (recipes.get(uid) or {}).get("name") or "not cached yet"
+                _LOGGER.warning("Recipe %s (%s) not fetched: %s", uid, name, exc)
+                failed[uid] = str(exc)
+                in_a_row += 1
+                if isinstance(exc, PaprikaAuthError) or in_a_row >= MAX_FAILURES_IN_A_ROW:
+                    aborted = str(exc)
+                    break
+                continue
+            in_a_row = 0
             if recipe is not None:
                 if recipe.pop(TRASH_FIELD, False):
                     # A recipe in Paprika's trash answers with its full text
@@ -344,16 +374,31 @@ class RecipeCache:
             if DETAIL_PAUSE_S:
                 await asyncio.sleep(DETAIL_PAUSE_S)
 
-        categories = await client.async_categories()
+        # No further request once the service has stopped answering.
+        categories = {} if aborted else await client.async_categories()
+
+        pending = len(stale) - attempted + len(failed)
+        error = None
+        if aborted:
+            error = f"stopped, {pending} recipe(s) missing: {aborted}"
+        elif failed:
+            error = f"{len(failed)} recipe(s) skipped: {'; '.join(failed.values())}"
 
         self.document = {
             "format": CACHE_FORMAT,
-            "synced_at": dt_util.utcnow().isoformat(),
+            # An aborted run keeps the old time: it is not the sync somebody
+            # asking "are the new recipes here yet?" is waiting for.
+            "synced_at": (
+                self.document.get("synced_at")
+                if aborted
+                else dt_util.utcnow().isoformat()
+            ),
             "recipes": recipes,
             "trashed": trashed,
             # An empty answer must not wipe names that already work.
             "categories": categories or self.document.get("categories") or {},
-            "error": None,
+            "failed": failed,
+            "error": error,
             "pending": pending,
         }
         _LOGGER.info(
