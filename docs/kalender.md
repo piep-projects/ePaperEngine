@@ -54,7 +54,7 @@ entity for a country and region. Any other calendar works just as well.
     is one day long; school holidays or a works shutdown would otherwise turn
     a fortnight of days red, and red would stop meaning anything in particular.
     Put such periods in an ordinary appointment source — there the wall draws
-    them as a running stripe.
+    them in a frame on every day, joined by a line.
 
 **On a day that holds nothing else a holiday costs no space:** the date box is
 taller anyway. On other days it takes as much room as an appointment.
@@ -212,21 +212,20 @@ What it does is deliberately narrow:
 - **Empty days are shown** by default, so the eye can count days rather than
   read them — they carry only their date badge, and the space beside it stays
   white. Switchable.
-- **A multi-day appointment is named at both ends and drawn as an unbroken
-  colour stripe in between** — even when it is not entered as all-day. The first
-  day says "from 10:00", the last "until 15:00", and between them a continuous
-  line in the source's colour runs down the outer edge, through the gaps between
-  days and across any week band. An appointment that ends before 6 in the
-  morning stays **one** entry on its own evening instead: a concert from 23:00
-  to 01:00 is not an appointment on the next day.
+- **A multi-day appointment stands on each of its days, in a frame of the
+  source's colour** — even when it is not entered as all-day. The first day says
+  "from 10:00", the last "until 15:00", the days in between "continues". A line
+  runs from every frame to the right edge of the column, where a vertical one
+  joins the days, across week bands and column breaks as well. An appointment
+  that ends before 6 the next morning stays **one** entry on its evening: a
+  concert from 23:00 to 01:00 is not an appointment on the next day.
 - **A day taller than a whole column** is cut and says so, rather than being
   skipped — skipping it would silently drop that day *and everything after it*.
 
-!!! note "What the running stripe costs"
-    The days between start and end **no longer name the appointment**. Looking
-    at one of them shows the stripe, and you have to follow it upwards. In
-    exchange a fortnight's holiday no longer fills fourteen day blocks but two —
-    so it costs the look-ahead almost nothing.
+!!! note "What the repetition costs"
+    Nothing on a day that is otherwise empty. On a day with other appointments
+    the multi-day one takes the room of an entry, and the wall looks ahead
+    correspondingly less far.
 
 ## What it does not do
 

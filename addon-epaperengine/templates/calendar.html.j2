@@ -14,7 +14,11 @@
               column**, 36 px a line with 24 px of air above. No timestamp
               [P38] — a stamp carrying the minute made every image unique and
               turned every scheduled run into a real push
-    rail      132 px: 12 px stripe lane, 4 px, 100 px badge, 16 px [P46]
+    rail      116 px: 100 px badge, 16 px [P46, P61]
+    lane      16 px at the right edge, for the lines of multi-day appointments
+    span      a multi-day appointment stands on each of its days, its text in a
+              3 px frame of the source's colour; a line from the middle of the
+              frame to the lane, and one down the lane joining the days [P61]
     badge     black (red on Sundays), number 52 px, weekday 30 px, month 26 px
               on the 1st; as tall as the day, at least 98 px
     band      the week, 44 px on palette yellow with 12 px of air, full width
@@ -28,7 +32,7 @@
               bar rather than a hairline; the width is configurable
     time      26 px in 185 px (28 px no longer fits beside the title), #333333
     title     32 px starting at +215 px inside the body, wrapping at ~27
-              characters — 34 before the rail took its 132 px
+              characters — 34 before rail and lane took their 132 px
     location  24 px, #555555
     empty day the bare badge; no dash, no words  [P46, after P45]
 
@@ -169,7 +173,7 @@
         width: 2px;
         background: #000;
       }
-      /* Every block is positioned out of the model [P46]. The stripe of a
+      /* Every block is positioned out of the model [P46]. The line of a
          multi-day appointment crosses day blocks and the gaps between them, so
          no block can draw it and none of them may be in normal flow either —
          a top computed here and a top computed in `calendar_layout.py` would
@@ -184,7 +188,7 @@
          type does not survive. */
       .badge {
         position: absolute;
-        left: 16px;
+        left: 0;
         top: 0;
         width: 100px;
         background: #000000;
@@ -222,7 +226,7 @@
       /* Everything that is not the badge starts behind the rail. */
       .body {
         position: absolute;
-        left: 132px;
+        left: 116px;
         right: 0;
         top: 0;
       }
@@ -249,16 +253,16 @@
       }
       .band .span {
         position: absolute;
-        right: 14px;
+        right: 24px; /* clear of the lane the lines run in [P61] */
         top: 0;
         font-size: 28px;
         line-height: 44px;
         white-space: nowrap;
       }
-      /* The stripe of a multi-day appointment, in the lane outside the badge.
-         Drawn after the blocks, so it runs *over* any week band it crosses:
-         the appointment did not stop at the week boundary either. */
-      .stripe {
+      /* The line joining the days of a multi-day appointment, in the lane at the
+         right edge [P61]. Drawn after the blocks, so it runs *over* any week
+         band it crosses: the appointment did not stop at the week boundary. */
+      .joint {
         position: absolute;
       }
       .entry {
@@ -287,11 +291,50 @@
         position: absolute;
         left: 215px;
         top: -2px;
-        right: 0;
+        right: 16px;
       }
       .what .line {
         font-size: 32px;
         line-height: 38px;
+      }
+      /* A multi-day appointment [P61]. The text starts at 215 px like every
+         title, so the frame begins 8 + 3 px before it. It hugs the text, and
+         its height comes out of the model because the horizontal line leaves
+         from its middle. White, so that line can start behind it. */
+      .link {
+        position: absolute;
+        left: 215px;
+        height: 3px;
+      }
+      .frame {
+        position: absolute;
+        left: 204px;
+        top: 0;
+        max-width: 455px;
+        box-sizing: border-box;
+        border: 3px solid;
+        padding: 0 8px;
+        background: #ffffff;
+      }
+      .frame .line {
+        font-size: 32px;
+        line-height: 38px;
+        white-space: nowrap;
+        /* Only a single word wider than the frame ever gets here. */
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .frame .where {
+        font-size: 24px;
+        line-height: 28px;
+        color: #555555;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      /* Down with the title, which the frame pushes 5 px lower. */
+      .entry.framed .time {
+        top: 5px;
       }
       /* The bins [P52, P58]. An appointment in every measurement; the green bold
          type is what tells it from a household member whose colour is green.
@@ -381,13 +424,22 @@
                 </div>
                 {%- endfor %}
                 {%- for entry in item.entries %}
-                <div class="entry{% if entry.waste %} waste{% endif %}" style="height: {{ entry.height }}px">
+                <div class="entry{% if entry.waste %} waste{% endif %}{% if entry.framed %} framed{% endif %}" style="height: {{ entry.height }}px">
                   <span
                     class="bar"
                     style="width: {{ page.bar_px }}px; height: {{ entry.height - 12 }}px{% if not entry.waste %}; background: {{ entry.color }}{% endif %}"
                   ></span>
                   <span class="time">{{ entry.time }}</span>
-                  <div class="what">
+                  {%- if entry.link_right is not none %}
+                  <span
+                    class="link"
+                    style="top: {{ entry.link_top }}px; right: {{ entry.link_right }}px; background: {{ entry.color }}"
+                  ></span>
+                  {%- endif %}
+                  <div
+                    class="{{ "frame" if entry.framed else "what" }}"
+                    {%- if entry.framed %} style="height: {{ entry.frame_h }}px; border-color: {{ entry.color }}"{% endif %}
+                  >
                     {%- for line in entry.title_lines %}
                     <div class="line">{{ line }}</div>
                     {%- endfor %}
@@ -402,10 +454,10 @@
             </div>
             {%- endif %}
             {%- endfor %}
-            {%- for stripe in page.stripes[ci] %}
+            {%- for line in page.lines[ci] %}
             <span
-              class="stripe"
-              style="left: {{ stripe.left }}px; top: {{ stripe.top }}px; width: {{ stripe.width }}px; height: {{ stripe.height }}px; background: {{ stripe.color }}"
+              class="joint"
+              style="right: {{ line.right }}px; top: {{ line.top }}px; width: {{ line.width }}px; height: {{ line.height }}px; background: {{ line.color }}"
             ></span>
             {%- endfor %}
           </div>

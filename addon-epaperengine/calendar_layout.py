@@ -134,11 +134,9 @@ LEGEND_GAP = 44      # between two legend entries
 # The number is 52 px because the badge is what the column is read by; the
 # weekday stays small because "Mo" is confirmation, not information — the
 # number already says which day it is.
-STRIPE_W = 12          # the lane the multi-day stripe runs in, outermost
-STRIPE_GAP = 4
 BADGE_W = 100          # "30" at 52 px bold is 72 px, "Wed" at 30 px is 66
 BADGE_GAP = 16
-RAIL_W = STRIPE_W + STRIPE_GAP + BADGE_W + BADGE_GAP   # 132
+RAIL_W = BADGE_W + BADGE_GAP   # 116; 132 until P61 moved the lane to the right
 BADGE_MIN_H = 98       # number line plus weekday line plus air
 BADGE_NUM_PX = 52
 BADGE_WD_PX = 30
@@ -214,6 +212,24 @@ BAR_W = 12
 # red now says two things on one page: this is a Sunday, and this source is the
 # anniversary calendar. The legend distinguishes them; a glance does not.
 SUNDAY_COLOR = "red"
+
+# --- multi-day appointments (P61) ---------------------------------------------
+# **A frame around the text on every day, joined by a line on the right**
+# [Festlegung P61, 2026-12-27, Wolfgang]. P46 named such an appointment at its
+# two ends only and ran a stripe down the far left in between. Now it is written
+# out on every day it touches; its title (and place) stand in a frame of the
+# source's colour, and from the middle of each frame a horizontal line runs to
+# the right edge of the column, where a vertical one joins the days.
+#
+# The lane is what the left rail gave up, so an ordinary title keeps its 458 px.
+# Frame and lines are 3 px, the edge of the hollow bars [P58]: above the 2 px
+# floor of FSD §7, and all of them palette colours.
+LANE_W = 16            # right edge of every column, kept free of text
+LINE_W = 3
+LINE_PITCH = 8         # between two spans running side by side
+FRAME_PAD = 8          # between the frame and its text, left and right
+FRAME_LINK_MIN = 14    # the horizontal line never gets shorter than this
+FRAME_LOCATION_H = 28  # 32 outside a frame; 28 makes frame and bar equally tall
 
 # --- the holiday entry (P48, redrawn by P59) ----------------------------------
 # P48 gave the name a line of its own, without a time and without a bar. Since
@@ -393,14 +409,31 @@ class Entry:
     sort_key: tuple[int, str, str] = (0, "", "")
     # Which multi-day appointment this entry belongs to, empty for an ordinary
     # one. It is what lets ``build_days`` recognise the two ends of the same
-    # span after the day-by-day filtering has run [P46].
+    # span after the day-by-day filtering has run [P46]. Set means framed [P61].
     span_key: str = ""
+    # How far from the right edge the frame's horizontal line ends; ``None``
+    # while there is no other day to join [P61]. Set by ``join_spans``.
+    link_right: int | None = None
     # The day's bins [P58]: green bold type, and never cut off a full day.
     waste: bool = False
 
     @property
     def height(self) -> int:
         return ENTRY_H + ENTRY_LINE_H * (max(len(self.title_lines), 1) - 1)
+
+    @property
+    def frame_height(self) -> int:
+        """The frame hugs its text; with a place it is as tall as the bar."""
+        return (
+            2 * LINE_W
+            + ENTRY_LINE_H * max(len(self.title_lines), 1)
+            + (FRAME_LOCATION_H if self.location else 0)
+        )
+
+    @property
+    def link_top(self) -> int:
+        """Where the horizontal line leaves the frame: its middle."""
+        return (self.frame_height - LINE_W) // 2
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -411,6 +444,10 @@ class Entry:
             "all_day": self.all_day,
             "waste": self.waste,
             "height": self.height,
+            "framed": bool(self.span_key),
+            "frame_h": self.frame_height,
+            "link_top": self.link_top,
+            "link_right": self.link_right,
         }
 
 
@@ -455,11 +492,11 @@ class Day:
     # carries the month as a third line [P46]. Empty otherwise.
     month_text: str = ""
     # ``{span key: colour}`` for every multi-day appointment that touches this
-    # day, the days it merely runs through included. The stripe is drawn from
-    # these, not from the entries: a day in the middle of a span has no entry.
+    # day. The line is drawn from these as well as from the entries: a full day
+    # may have had to drop the entry, and the line still passes it [P61].
     spans: dict[str, str] = field(default_factory=dict)
     # Filled in by ``fill_columns``; the template needs absolute positions to
-    # draw a stripe that crosses day blocks.
+    # draw a line that crosses day blocks.
     top: int = 0
 
     @property
@@ -572,11 +609,14 @@ class WeekBand:
 # recipe page keeps its own, where the ratio was measured.
 
 
-# The title column since P46: the badge rail takes 132 px off the column before
-# the time column has even started. **The font never gets smaller** [Wolfgang:
+# The title column since P46: the badge rail and, since P61, the lane on the
+# right take 132 px off the column between them. **The font never gets smaller** [Wolfgang:
 # „immer gleiche Schrift"] — a title that does not fit wraps, and the badge
 # grows with it.
-TITLE_W = COLUMN_W - RAIL_W - TITLE_DX  # 458
+TITLE_W = COLUMN_W - RAIL_W - TITLE_DX - LANE_W  # 458
+# Inside a frame [P61]. The frame's text starts where every title starts, so
+# only its right side costs width.
+FRAMED_TITLE_W = TITLE_W - FRAME_PAD - LINE_W - FRAME_LINK_MIN  # 433
 
 # **An appointment title is measured against the font file too** [2026-09-02,
 # am Wandbild belegt]. It carried ``TITLE_CHARS = chars_per_line(…)`` — the
@@ -853,7 +893,7 @@ def build_days(
                 if in_window(day):
                     by_day.setdefault(day, []).append(entry)
 
-    spans = _collapse_spans(by_day)
+    spans = _spans(by_day)
 
     # One entry per day, in the order the calendar handed the types over. Added
     # after the past-appointment filter has run, and that is deliberate: at 06:01
@@ -875,9 +915,8 @@ def build_days(
         entries = sorted(by_day.get(cursor, []), key=lambda item: item.sort_key)
         holidays = names.get(cursor, [])
         touching = {key: hex_ for key, (_, hex_) in _touching(spans, cursor).items()}
-        # A day a span merely runs through carries no entry any more, but the
-        # stripe has to cross it — so it is never dropped as "empty". Neither is
-        # a day that only a holiday name stands on [P48].
+        # A day a span runs through is never dropped as "empty": the line has to
+        # cross it. Neither is a day that only a holiday name stands on [P48].
         if entries or holidays or touching or show_empty_days or cursor == today:
             days.append(
                 Day(
@@ -904,30 +943,16 @@ def _touching(
     return {key: value for key, value in spans.items() if day in value[0]}
 
 
-def _collapse_spans(by_day: dict[date, list[Entry]]) -> dict[str, tuple[list[date], str]]:
-    """Reduce every multi-day appointment to its two ends and one stripe.
+def _spans(by_day: dict[date, list[Entry]]) -> dict[str, tuple[list[date], str]]:
+    """Which days every multi-day appointment covers, and its colour.
 
-    **The colour runs through instead of the word** [Festlegung P46,
-    2026-09-01, Wolfgang: „bevor man durchgehend schreibt sollte man überlegen
-    ob die farbmarkierung durchgehen kann"]. Until here a spanned appointment
-    stood on every day it touched, the middle ones reading "durchgehend" — one
-    entry of 84 px per day for a fortnight's holiday. Now it is named at both
-    ends and drawn as an unbroken stripe in between.
+    Read **after** the day filtering, because which days survive depends on
+    today, the horizon and the past-appointment filter. One surviving day is no
+    span any more: it keeps its frame, but there is nothing to join.
 
-    **What that costs is real and it is a change to P44**: the middle days no
-    longer name the appointment. Somebody looking at the 24th sees a blue stripe
-    and has to follow it up to the 23rd to learn it is the holiday. The stripe
-    was measured against the alternative — keeping every day's entry — and buys
-    two days of horizon over three columns; the readability is a judgement, not
-    a measurement.
-
-    The two ends keep the label ``_entries_for`` gave them, so an appointment
-    that had already started before today opens with "durchgehend" rather than
-    "ab 10:00": the first day *shown* is not always the first day it has.
-
-    Trimming happens **after** the day filtering, which is the whole reason it
-    lives here rather than in ``_entries_for`` — which days survive depends on
-    today, the horizon and the past-appointment filter.
+    P46 took the entries off the days in between and drew a stripe instead.
+    P61 [Wolfgang: „die termine sollen täglich mit dem rahmen wiederholt
+    werden"] leaves them all standing, which is P44 again.
     """
     seen: dict[str, list[date]] = {}
     colour: dict[str, str] = {}
@@ -936,18 +961,14 @@ def _collapse_spans(by_day: dict[date, list[Entry]]) -> dict[str, tuple[list[dat
             if entry.span_key:
                 seen.setdefault(entry.span_key, []).append(day)
                 colour[entry.span_key] = entry.color
-
-    spans: dict[str, tuple[list[date], str]] = {}
-    for key, days in seen.items():
-        first, last = min(days), max(days)
-        if first == last:
-            continue  # one surviving day is an ordinary entry, not a span
-        for day in days:
-            if day not in (first, last):
-                by_day[day] = [e for e in by_day[day] if e.span_key != key]
-        covered = [first + timedelta(n) for n in range((last - first).days + 1)]
-        spans[key] = (covered, colour[key])
-    return spans
+    return {
+        key: (
+            [min(days) + timedelta(n) for n in range((max(days) - min(days)).days + 1)],
+            colour[key],
+        )
+        for key, days in seen.items()
+        if min(days) != max(days)
+    }
 
 
 def _entries_for(
@@ -1002,7 +1023,7 @@ def _entries_for(
         days = _timed_days(start_value, end_value)
 
     spanned = len(days) > 1
-    # Identity across days, for the stripe. ``uid`` when the source hands one
+    # Identity across days, for the line that joins them. ``uid`` when the source hands one
     # out, otherwise what a calendar entry is made of — a recurrence gives every
     # occurrence the same uid, so the start has to be in the key either way.
     span_key = (
@@ -1019,7 +1040,7 @@ def _entries_for(
             # on each of its days, which is not misleading the way the repeated
             # "10:00–15:00" was — but a three-day trip drawn one way and a
             # three-day holiday drawn another would be the arbitrary half of a
-            # rule. Both get the stripe; both are named at their two ends.
+            # rule. Both get the frame, on every day [P61].
             when = say("calendar.all_day")
             order = (0, "", _fold(summary))
         elif spanned:
@@ -1059,7 +1080,9 @@ def _entries_for(
                 day,
                 Entry(
                     time_text=when,
-                    title_lines=title_lines(summary),
+                    title_lines=title_lines(
+                        summary, FRAMED_TITLE_W if spanned else TITLE_W
+                    ),
                     location=location,
                     color=source.hex,
                     all_day=all_day,
@@ -1078,7 +1101,7 @@ def _holidays_for(raw: dict[str, Any], say: Any) -> list[tuple[date, Holiday]]:
     spannen"]. Every German public holiday is one day long, and a list that is
     not — school holidays, a works shutdown — would turn a fortnight of badges
     red and leave red saying nothing in particular. Such a list belongs in an
-    ordinary source, where the stripe of P46 already draws it properly.
+    ordinary source, where the frames of P61 already draw it properly.
 
     **No visibility filter either.** A holiday is exempt from "hide today's past
     appointments" for the same reason an anniversary is: it is not something
@@ -1293,7 +1316,7 @@ def fill_columns(
     * **a week band is never the last thing in a column.** It is a heading, and
       a heading whose week starts in the next column is a heading over nothing.
       So a band is placed only if the day behind it fits with it;
-    * **every block is told where it sits.** The multi-day stripe crosses day
+    * **every block is told where it sits.** The multi-day line crosses day
       blocks and the gaps between them, so it cannot be drawn by any one of
       them — it is placed absolutely, out of these tops.
     """
@@ -1336,53 +1359,73 @@ def fill_columns(
     return columns
 
 
-def column_stripes(column: list[Any]) -> list[dict[str, Any]]:
-    """The multi-day stripes of one column, as rectangles [P46].
+def join_spans(columns: list[list[Any]], days: list[Day]) -> list[list[dict[str, Any]]]:
+    """The vertical lines of every column, as rectangles [P61].
 
-    From the first badge of a span to the last, **through** the gaps and through
-    any week band in between: the stripe says the appointment did not stop, and
-    a stripe that stopped at every day boundary would say the opposite. The
-    band is drawn first and the stripe over it for the same reason.
+    A line runs from the middle of the first frame to the middle of the last,
+    through the gaps and over any week band: the appointment did not stop there.
+    Where it goes on in the next column, or off the wall, the line runs to the
+    end of the column's last day; where it comes from the column before, it
+    starts at the top. ``days`` is the whole run, shown or not, and is what
+    tells "ends here" from "goes on".
 
-    Two spans that overlap in one column share the 12 px lane rather than
-    covering one another — half each, a third each, and never below 4 px, which
-    is where a stripe stops reading as a stripe (FSD §7 puts the floor at 2 px).
+    Also tells every frame how far its horizontal line has to reach. Spans that
+    overlap run side by side, the first one outermost; from the fourth on they
+    move closer together instead of leaving the lane.
     """
-    days = [item for item in column if isinstance(item, Day)]
-    order: list[str] = []
-    extent: dict[str, tuple[int, int, str]] = {}
-    for day in days:
-        for key, hex_ in day.spans.items():
-            top, bottom = day.top, day.top + day.badge_height
-            if key in extent:
-                first, last, _ = extent[key]
-                extent[key] = (min(first, top), max(last, bottom), hex_)
-            else:
-                order.append(key)
-                extent[key] = (top, bottom, hex_)
+    last_day = {key: day.day for day in days for key in day.spans}
+    earlier: set[str] = set()
+    out: list[list[dict[str, Any]]] = []
+    for column in columns:
+        order: list[str] = []
+        extent: dict[str, list[int]] = {}
+        frames: dict[str, list[Entry]] = {}
+        colour: dict[str, str] = {}
+        shown = [item for item in column if isinstance(item, Day)]
+        for day in shown:
+            y = day.top + sum(holiday.height for holiday in day.holidays)
+            middle: dict[str, int] = {}
+            for entry in day.entries:
+                if entry.span_key in day.spans:
+                    middle[entry.span_key] = y + entry.link_top
+                    frames.setdefault(entry.span_key, []).append(entry)
+                y += entry.height
+            for key, hex_ in day.spans.items():
+                at = middle.get(key)
+                if key not in extent:
+                    order.append(key)
+                    colour[key] = hex_
+                    start = day.top if at is None else at
+                    extent[key] = [0 if key in earlier else start, start]
+                goes_on = day is shown[-1] and last_day[key] > day.day
+                if goes_on or at is None:
+                    extent[key][1] = day.top + day.badge_height
+                else:
+                    extent[key][1] = at + LINE_W
+        earlier.update(order)
 
-    lanes: list[int] = []          # the bottom each lane is occupied to
-    placed: list[tuple[int, int, int, str]] = []
-    for key in order:
-        top, bottom, hex_ = extent[key]
-        lane = next((n for n, end in enumerate(lanes) if end <= top), len(lanes))
-        if lane == len(lanes):
-            lanes.append(bottom)
-        else:
-            lanes[lane] = bottom
-        placed.append((lane, top, bottom, hex_))
-
-    width = max(STRIPE_W // max(len(lanes), 1), 4)
-    return [
-        {
-            "left": lane * width,
-            "width": width,
-            "top": top,
-            "height": bottom - top,
-            "color": hex_,
-        }
-        for lane, top, bottom, hex_ in placed
-    ]
+        lanes: list[int] = []  # the bottom each lane is occupied to
+        lane_of: dict[str, int] = {}
+        for key in order:
+            top, bottom = extent[key]
+            lane = next((n for n, end in enumerate(lanes) if end <= top), len(lanes))
+            lanes[lane:lane + 1] = [bottom]
+            lane_of[key] = lane
+        pitch = min(LINE_PITCH, (LANE_W - LINE_W) // max(len(lanes) - 1, 1))
+        for key in order:
+            for entry in frames.get(key, []):
+                entry.link_right = lane_of[key] * pitch
+        out.append([
+            {
+                "right": lane_of[key] * pitch,
+                "width": LINE_W,
+                "top": extent[key][0],
+                "height": extent[key][1] - extent[key][0],
+                "color": colour[key],
+            }
+            for key in order
+        ])
+    return out
 
 
 def _floor(day: Day, column_h: int) -> int:
@@ -1404,8 +1447,7 @@ def _fit(day: Day, column_h: int) -> Day | None:
     the day readable and the cut counted.
 
     An **empty** day is never cut away: at BADGE_MIN_H it is the smallest thing
-    a column can hold, and a span running through it needs its badge to hang the
-    stripe on.
+    a column can hold.
     """
     if day.height <= column_h:
         return day
@@ -1484,7 +1526,7 @@ class Page:
 
     legend: list[list[dict[str, str]]]
     columns: list[list[dict[str, Any]]]
-    stripes: list[list[dict[str, Any]]]
+    lines: list[list[dict[str, Any]]]
     header: str
     notes: list[str]
     stamp: str
@@ -1510,7 +1552,7 @@ class Page:
         return {
             "legend": self.legend,
             "columns": self.columns,
-            "stripes": self.stripes,
+            "lines": self.lines,
             "header": self.header,
             "notes": self.notes,
             "stamp": self.stamp,
@@ -1520,7 +1562,6 @@ class Page:
             "column_h": self.column_h,
             "rail_w": RAIL_W,
             "badge_w": BADGE_W,
-            "badge_x": STRIPE_W + STRIPE_GAP,
         }
 
 
@@ -1596,11 +1637,14 @@ def build_page(
     )
     shown = [item for column in columns for item in column if isinstance(item, Day)]
 
+    # Before the columns become plain data: it writes into the entries.
+    lines = join_spans(columns, days)
+
     bar_px = int(section.get("color_bar_px") or BAR_W)
     return Page(
         legend=rows,
         columns=[[item.as_dict() for item in column] for column in columns],
-        stripes=[column_stripes(column) for column in columns],
+        lines=lines,
         header=month_header(days[0].day if days else today, say),
         notes=notes,
         stamp=stamp,

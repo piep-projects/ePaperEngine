@@ -647,7 +647,7 @@ class TestHolidays(unittest.TestCase):
     def test_it_is_never_spanned(self) -> None:
         """[Wolfgang: „vorerst gar nicht spannen"] — a multi-day entry in a
         holiday list stands on its first day and nowhere else, and draws no
-        stripe: a fortnight of red badges would leave red saying nothing."""
+        frame: a fortnight of red badges would leave red saying nothing."""
         days = self._days(
             [{"start": TODAY.isoformat(),
               "end": (TODAY + timedelta(days=5)).isoformat(),
@@ -808,7 +808,7 @@ class TestDays(unittest.TestCase):
         self.assertEqual(first.title_lines[0], "Betriebsausflug")
         self.assertEqual(first.time_text, TEXT("calendar.all_day"))
 
-    def test_a_multi_day_entry_is_named_at_both_ends_and_striped_between(self) -> None:
+    def test_a_multi_day_entry_is_named_on_every_day(self) -> None:
         days = cl.build_days(
             [_source()],
             {"calendar.a": [{
@@ -819,9 +819,8 @@ class TestDays(unittest.TestCase):
             today=TODAY,
             text=TEXT,
         )
-        # [P46] Named on the first and last day, a stripe in between — the
-        # middle day carries the span but no entry of its own.
-        self.assertEqual([len(day.entries) for day in days], [1, 0, 1])
+        # [P61] Every day names it, the one in the middle included.
+        self.assertEqual([len(day.entries) for day in days], [1, 1, 1])
         self.assertTrue(all(day.spans for day in days))
         self.assertEqual(len({key for day in days for key in day.spans}), 1)
 
@@ -887,7 +886,8 @@ class TestDays(unittest.TestCase):
         badge rail. The width is arithmetic and stays here; how many characters
         cross it is measured, not derived from the prose ratio — see
         :class:`TestTitleWrap`."""
-        self.assertEqual(cl.TITLE_W, cl.COLUMN_W - cl.RAIL_W - cl.TITLE_DX)
+        self.assertEqual(cl.TITLE_W, cl.COLUMN_W - cl.RAIL_W - cl.TITLE_DX - cl.LANE_W)
+        self.assertEqual(cl.TITLE_W, 458)  # P61 moved the lane, not the wrap
 
 
 class TestTitleWrap(unittest.TestCase):
@@ -1072,16 +1072,12 @@ class TestSpannedAppointments(unittest.TestCase):
         return [(day.day, entry.time_text)
                 for day in self._days(event, today, now) for entry in day.entries]
 
-    def _striped(self, event, today=TODAY, now=None):
+    def _joined(self, event, today=TODAY, now=None):
         return [day.day for day in self._days(event, today, now) if day.spans]
 
     def test_the_reported_case_covers_every_day_it_runs_through(self) -> None:
-        """The 2026-08-31 report, re-read under P46.
-
-        It is still on the wall for all fourteen days — as an unbroken stripe
-        rather than as fourteen entries. What it costs is the middle: the 7th
-        no longer names the appointment, it only carries the colour.
-        """
+        """The 2026-08-31 report: fourteen days, and each of them says so [P44,
+        back since P61]."""
         event = self._timed(
             "2026-09-01T10:00:00+02:00", "2026-09-14T15:00:00+02:00",
         )
@@ -1089,10 +1085,11 @@ class TestSpannedAppointments(unittest.TestCase):
         drawn = self._run(event, today=today)
         self.assertEqual(drawn, [
             (date(2026, 9, 1), TEXT("calendar.spans_from", time="10:00")),
+            *[(date(2026, 9, n), TEXT("calendar.spans_through")) for n in range(2, 14)],
             (date(2026, 9, 14), TEXT("calendar.spans_until", time="15:00")),
         ])
         self.assertEqual(
-            self._striped(event, today=today),
+            self._joined(event, today=today),
             [date(2026, 9, n) for n in range(1, 15)],
         )
 
@@ -1109,13 +1106,12 @@ class TestSpannedAppointments(unittest.TestCase):
         )
         now = datetime(2026, 8, 23, 20, 0)
         # **The first day shown is not the first day it has** — so it opens with
-        # "durchgehend", not "ab 10:00". Which end of a span gets which label is
-        # decided before the day filtering, and read off again after it [P46].
+        # "durchgehend", not "ab 10:00".
         self.assertEqual(self._run(event, now=now), [
-            (TODAY, TEXT("calendar.spans_through")),
+            *[(TODAY + timedelta(n), TEXT("calendar.spans_through")) for n in range(4)],
             (TODAY + timedelta(4), TEXT("calendar.spans_until", time="15:00")),
         ])
-        self.assertEqual(self._striped(event, now=now),
+        self.assertEqual(self._joined(event, now=now),
                          [TODAY + timedelta(n) for n in range(5)])
 
     def test_an_evening_that_runs_past_midnight_stays_one_appointment(self) -> None:
@@ -1150,9 +1146,7 @@ class TestSpannedAppointments(unittest.TestCase):
     def test_the_end_of_a_span_sorts_with_the_all_day_entries(self) -> None:
         """It has no time of its own, so it cannot sort by one.
 
-        Since P46 this is only visible at the **ends** of a span: the days in
-        between carry the stripe and no entry, so there is nothing left there
-        to sort. The last day is the one that keeps the point — it began at
+        The last day keeps the point — it began at
         midnight, before anything else that day, and "bis 15:00" is when it
         stops rather than when it starts.
         """
@@ -1167,9 +1161,8 @@ class TestSpannedAppointments(unittest.TestCase):
             text=TEXT,
         )
         self.assertEqual([e.title_lines[0] for e in days[3].entries], ["Urlaub", "früh"])
-        # The 24th and the 25th are run through: the stripe, and nothing else.
         for middle in (days[1], days[2]):
-            self.assertEqual(middle.entries, [])
+            self.assertEqual([e.title_lines[0] for e in middle.entries], ["Urlaub"])
             self.assertTrue(middle.spans)
 
     def test_an_anniversary_is_a_day_and_never_a_span(self) -> None:
@@ -1185,16 +1178,17 @@ class TestSpannedAppointments(unittest.TestCase):
             today=TODAY,
             text=TEXT,
         )
-        # As an ordinary event: two ends and a stripe over all eight days.
-        self.assertEqual(len(drawn), 2)
+        # As an ordinary event: all eight days.
+        self.assertEqual(len(drawn), 8)
         self.assertEqual(
-            len(self._striped(self._timed("2026-08-23T09:00:00+02:00",
+            len(self._joined(self._timed("2026-08-23T09:00:00+02:00",
                                           "2026-08-30T09:15:00+02:00", "Hochzeitstag"))),
             8,
         )
-        # As an anniversary: one day, one entry, no stripe at all.
+        # As an anniversary: one day, one entry, no frame, no line.
         self.assertEqual(sum(len(d.entries) for d in timed), 1)
         self.assertEqual([d.day for d in timed if d.spans], [])
+        self.assertFalse(any(e.span_key for d in timed for e in d.entries))
 
     def test_a_single_day_appointment_is_untouched(self) -> None:
         self.assertEqual(self._run(_event(TODAY, "09:00", "10:00")),
@@ -1908,89 +1902,136 @@ class TestWeekBands(unittest.TestCase):
             self.assertNotIn("color:", block.group(1))
 
 
-class TestStripes(unittest.TestCase):
-    """The colour of a multi-day appointment, running through [P46]."""
+class TestJoinedDays(unittest.TestCase):
+    """The frames of a multi-day appointment and the line joining them [P61]."""
 
-    def _page(self, events, now=datetime(2026, 8, 23, 12, 0)):
+    def _page(self, events, now=datetime(2026, 8, 23, 12, 0), **section):
         return cl.build_page(
             {"calendar": {
                 "sources": [{"entity_id": "calendar.a", "person": "W", "color": "blue"}],
                 "events": {"calendar.a": events},
+                **section,
             }},
             now=now,
             text=TEXT,
         )
 
-    def _span(self, start, end, summary="Urlaub"):
-        return {"start": start, "end": end, "summary": summary}
+    def _span(self, start, end, summary="Urlaub", **extra):
+        return {"start": start, "end": end, "summary": summary, **extra}
 
-    def test_a_span_is_one_unbroken_rectangle(self) -> None:
-        page = self._page([self._span("2026-08-23T10:00:00+02:00",
-                                      "2026-08-27T15:00:00+02:00")])
-        stripes = page.stripes[0]
-        self.assertEqual(len(stripes), 1)
-        stripe = stripes[0]
-        days = [item for item in page.columns[0] if item["kind"] == "day"]
-        self.assertEqual(stripe["top"], days[0]["top"])
-        self.assertEqual(stripe["top"] + stripe["height"],
-                         days[4]["top"] + days[4]["badge_h"])
-        self.assertEqual(stripe["color"], cl.COLORS["blue"])
+    @staticmethod
+    def _middles(column, title="Urlaub"):
+        """Where the horizontal line of every frame with ``title`` sits."""
+        out = []
+        for day in (item for item in column if item["kind"] == "day"):
+            y = day["top"] + sum(h["height"] for h in day["holidays"])
+            for entry in day["entries"]:
+                if entry["framed"] and entry["title_lines"][0] == title:
+                    out.append(y + entry["link_top"])
+                y += entry["height"]
+        return out
 
-    def test_it_runs_through_the_gaps_and_over_any_band(self) -> None:
-        """It says the appointment did not stop; a stripe interrupted at every
-        day boundary would say the opposite."""
-        page = self._page([self._span("2026-08-23T10:00:00+02:00",
-                                      "2026-08-27T15:00:00+02:00")])
-        stripe = page.stripes[0][0]
-        days = [item for item in page.columns[0] if item["kind"] == "day"]
-        gaps = sum(day["height"] - day["badge_h"] for day in days[:4])
-        band = sum(item["height"] for item in page.columns[0]
-                   if item["kind"] == "band" and stripe["top"] < item["top"] < stripe["top"] + stripe["height"])
-        self.assertGreater(gaps + band, 0)
-        self.assertEqual(
-            stripe["height"],
-            sum(day["badge_h"] for day in days[:5]) + gaps + band,
-        )
+    def test_the_line_runs_from_the_first_frame_to_the_last(self) -> None:
+        """Middle to middle, through the gaps and over the week band."""
+        page = self._page([
+            self._span("2026-08-23T10:00:00+02:00", "2026-08-27T15:00:00+02:00"),
+            _event(date(2026, 8, 27), "08:00", "09:00", "danach"),
+        ])
+        (line,) = page.lines[0]
+        middles = self._middles(page.columns[0])
+        self.assertEqual(len(middles), 5)
+        self.assertEqual(line["top"], middles[0])
+        self.assertEqual(line["top"] + line["height"], middles[-1] + cl.LINE_W)
+        self.assertEqual(line["color"], cl.COLORS["blue"])
+        band = next(item for item in page.columns[0] if item["kind"] == "band")
+        self.assertTrue(line["top"] < band["top"] < line["top"] + line["height"])
 
-    def test_a_single_surviving_day_is_no_stripe(self) -> None:
-        """An appointment whose span has been filtered down to one day is an
-        ordinary entry again — and it keeps its entry."""
+    def test_every_frame_reaches_the_line(self) -> None:
+        page = self._page([self._span("2026-08-23", "2026-08-26")])
+        (line,) = page.lines[0]
+        rights = [entry["link_right"] for item in page.columns[0]
+                  if item["kind"] == "day" for entry in item["entries"]]
+        self.assertEqual(rights, [line["right"]] * 3)
+
+    def test_an_ordinary_entry_has_neither(self) -> None:
+        page = self._page([_event(date(2026, 8, 23), "18:00", "19:00")])
+        entry = page.columns[0][0]["entries"][0]
+        self.assertFalse(entry["framed"])
+        self.assertIsNone(entry["link_right"])
+        self.assertEqual(page.lines, [[], [], []])
+
+    def test_a_single_surviving_day_keeps_its_frame_but_has_no_line(self) -> None:
+        """Its last day is still a day of a longer appointment; there is only
+        nothing left to join it to."""
         page = self._page(
             [self._span("2026-08-18T10:00:00+02:00", "2026-08-23T15:00:00+02:00")],
-            now=datetime(2026, 8, 23, 12, 0),
         )
-        self.assertEqual(page.stripes[0], [])
-        first = [item for item in page.columns[0] if item["kind"] == "day"][0]
-        self.assertEqual(len(first["entries"]), 1)
+        self.assertEqual(page.lines[0], [])
+        entry = page.columns[0][0]["entries"][0]
+        self.assertTrue(entry["framed"])
+        self.assertIsNone(entry["link_right"])
 
-    def test_two_overlapping_spans_share_the_lane(self) -> None:
-        """Half each rather than one covering the other. Never below 4 px —
-        that is where a stripe stops reading as a stripe."""
+    def test_it_goes_on_across_a_column_break(self) -> None:
+        """Down to the end of one column, and from the top of the next."""
+        page = self._page([self._span("2026-08-24", "2026-09-10")])
+        first, second = page.columns[0], page.columns[1]
+        (a,), (b,) = page.lines[0], page.lines[1]
+        self.assertEqual(a["top"] + a["height"], first[-1]["top"] + first[-1]["badge_h"])
+        self.assertEqual(b["top"], 0)
+        self.assertEqual(b["top"] + b["height"], self._middles(second)[-1] + cl.LINE_W)
+
+    def test_it_runs_off_the_end_of_the_wall(self) -> None:
+        """More days than the wall holds: the last frame is not the end."""
+        page = self._page(
+            [self._span("2026-08-24", "2026-10-30")], query_days_events=60
+        )
+        self.assertGreater(page.dropped_days, 0)
+        last = page.columns[2][-1]
+        (line,) = page.lines[2]
+        self.assertEqual(line["top"] + line["height"], last["top"] + last["badge_h"])
+
+    def test_a_day_that_had_to_drop_the_entry_is_still_passed(self) -> None:
+        """A cut day loses entries from the back; the line must not break."""
+        day = date(2026, 8, 24)
+        key = "k"
+        framed = lambda: cl.Entry("", ["Urlaub"], "", "#1e3cb4", span_key=key)  # noqa: E731
+        spans = {key: "#1e3cb4"}
+        days = [
+            cl.Day(day, entries=[framed()], spans=spans),
+            cl.Day(day + timedelta(1), entries=[], cut=1, spans=spans),
+            cl.Day(day + timedelta(2), entries=[framed()], spans=spans),
+        ]
+        days[1].top, days[2].top = 122, 244
+        ((line,),) = cl.join_spans([days], days)
+        self.assertEqual(line["top"], days[0].entries[0].link_top)
+        self.assertEqual(line["top"] + line["height"],
+                         244 + days[2].entries[0].link_top + cl.LINE_W)
+
+    def test_overlapping_spans_run_side_by_side_inside_the_lane(self) -> None:
+        for count in (2, 3, 4, 5):
+            page = self._page([
+                self._span("2026-08-23", "2026-08-28", f"T{n}") for n in range(count)
+            ])
+            rights = sorted(line["right"] for line in page.lines[0])
+            self.assertEqual(len(set(rights)), count)
+            self.assertLessEqual(rights[-1] + cl.LINE_W, cl.LANE_W)
+            for near, far in zip(rights, rights[1:]):
+                self.assertGreaterEqual(far - near, cl.LINE_W)
+
+    def test_spans_that_do_not_overlap_share_the_outermost_place(self) -> None:
         page = self._page([
-            self._span("2026-08-23T10:00:00+02:00", "2026-08-27T15:00:00+02:00", "A"),
-            self._span("2026-08-25T10:00:00+02:00", "2026-08-29T15:00:00+02:00", "B"),
+            self._span("2026-08-23", "2026-08-25", "A"),
+            self._span("2026-08-26", "2026-08-28", "B"),
         ])
-        stripes = page.stripes[0]
-        self.assertEqual(len(stripes), 2)
-        self.assertEqual({s["width"] for s in stripes}, {cl.STRIPE_W // 2})
-        self.assertEqual(sorted(s["left"] for s in stripes), [0, cl.STRIPE_W // 2])
-        for stripe in stripes:
-            self.assertGreaterEqual(stripe["width"], 4)
+        self.assertEqual([line["right"] for line in page.lines[0]], [0, 0])
 
-    def test_two_spans_that_do_not_overlap_keep_the_whole_lane(self) -> None:
-        page = self._page([
-            self._span("2026-08-23T10:00:00+02:00", "2026-08-25T15:00:00+02:00", "A"),
-            self._span("2026-08-27T10:00:00+02:00", "2026-08-29T15:00:00+02:00", "B"),
-        ])
-        for stripe in page.stripes[0]:
-            self.assertEqual((stripe["left"], stripe["width"]), (0, cl.STRIPE_W))
-
-    def test_the_lane_is_outside_the_badge(self) -> None:
-        """It has to be: the per-entry colour bar sits inside the body, where
-        the other appointments of the same day put theirs."""
-        self.assertLessEqual(cl.STRIPE_W, cl.RAIL_W - cl.BADGE_W)
-        self.assertEqual(cl.RAIL_W,
-                         cl.STRIPE_W + cl.STRIPE_GAP + cl.BADGE_W + cl.BADGE_GAP)
+    def test_a_frame_never_outgrows_its_entry(self) -> None:
+        for title in ("Kur", "Besuch von den Großeltern aus Hamburg an der Elbe"):
+            for place in ("", "Hotel"):
+                entry = cl.Entry("", cl.title_lines(title, cl.FRAMED_TITLE_W), place,
+                                 "#1e3cb4", span_key="k")
+                # 12 px of air below, the same as the bar beside it.
+                self.assertLessEqual(entry.frame_height, entry.height - 12)
 
 
 class TestHeaderAndMonths(unittest.TestCase):
@@ -2116,13 +2157,33 @@ class TestTemplateAgreesWithTheModel(unittest.TestCase):
     def test_the_template_marks_the_waste_entry(self) -> None:
         """The rule above only bites when the class reaches the element [P58]."""
         self.assertIn(
-            'class="entry{% if entry.waste %} waste{% endif %}"', self.CSS
+            'class="entry{% if entry.waste %} waste{% endif %}'
+            '{% if entry.framed %} framed{% endif %}"', self.CSS
         )
+
+    def test_the_frame_is_where_the_model_measured_it(self) -> None:
+        """[P61] Its text starts where every title does, and is as wide as the
+        wrap assumed."""
+        edge = cl.LINE_W + cl.FRAME_PAD
+        self.assertEqual(self._px(".frame", "left"), cl.TITLE_DX - edge)
+        self.assertEqual(self._px(".frame", "max-width"), cl.FRAMED_TITLE_W + 2 * edge)
+        self.assertEqual(self._px(".frame .line", "font-size"), cl.TITLE_PX)
+        self.assertEqual(self._px(".frame .line", "line-height"), cl.ENTRY_LINE_H)
+        self.assertEqual(self._px(".frame .where", "line-height"), cl.FRAME_LOCATION_H)
+        self.assertEqual(self._px(".link", "height"), cl.LINE_W)
+        self.assertEqual(self._px(".what", "right"), cl.LANE_W)
+        rule = re.search(r"      \.frame \{([^}]*)\}", self.CSS)
+        assert rule is not None
+        self.assertIn(f"border: {cl.LINE_W}px solid", rule.group(1))
+        self.assertIn(f"padding: 0 {cl.FRAME_PAD}px", rule.group(1))
+        self.assertIn("box-sizing: border-box", rule.group(1))
 
     def test_the_body_starts_behind_the_rail(self) -> None:
         """The one number that decides where every title wraps [P46]."""
         self.assertEqual(self._px(".body", "left"), cl.RAIL_W)
-        self.assertEqual(self._px(".badge", "left"), cl.STRIPE_W + cl.STRIPE_GAP)
+        badge = re.search(r"      \.badge \{([^}]*)\}", self.CSS)
+        assert badge is not None
+        self.assertIn("left: 0;", badge.group(1))
 
     def test_the_week_band_is_the_size_the_model_reserves(self) -> None:
         """[P46] Height and type; the 12 px of air below it are the model's."""
@@ -2141,10 +2202,12 @@ class TestTemplateAgreesWithTheModel(unittest.TestCase):
         self.assertIn("left: 0", rule.group(1))
         self.assertIn("right: 0", rule.group(1))
         self.assertIn("left: 14px", re.search(r"\.band \.kw \{([^}]*)\}", self.CSS).group(1))
-        self.assertIn("right: 14px", re.search(r"\.band \.span \{([^}]*)\}", self.CSS).group(1))
+        # Clear of the lane the lines run in [P61].
+        self.assertGreater(self._px(".band .span", "right"), cl.LANE_W)
+        self.assertIn("right: 24px", re.search(r"\.band \.span \{([^}]*)\}", self.CSS).group(1))
 
     def test_every_block_is_placed_out_of_the_model(self) -> None:
-        """A stripe crosses day blocks, so nothing may sit in normal flow: two
+        """A line crosses day blocks, so nothing may sit in normal flow: two
         stacking orders, one in CSS and one in Python, would drift [P46]."""
         for selector in (r"      \.day \{([^}]*)\}", r"      \.band \{([^}]*)\}"):
             rule = re.search(selector, self.CSS)
@@ -2226,16 +2289,16 @@ class TestTemplateAgreesWithTheModel(unittest.TestCase):
         self.assertEqual(self._px(".what .line", "line-height"), cl.ENTRY_LINE_H)
 
     def test_the_title_column_is_where_the_model_wrapped_it(self) -> None:
-        """Since P46 the width is not written down anywhere: the title box runs
-        to the right edge of the body, and the body starts behind the rail. So
+        """The title box runs to the lane at the right edge [P61], and the body
+        starts behind the rail. So
         the number the model wrapped at is the one the browser will use, and
         there is no second copy of it to drift."""
         self.assertEqual(self._px(".what", "left"), cl.TITLE_DX)
         rule = re.search(r"\.what \{([^}]*)\}", self.CSS)
         assert rule is not None
-        self.assertIn("right: 0", rule.group(1))
+        self.assertIn(f"right: {cl.LANE_W}px", rule.group(1))
         self.assertIn("right: 0", re.search(r"\.body \{([^}]*)\}", self.CSS).group(1))
-        self.assertEqual(cl.COLUMN_W - self._px(".body", "left") - cl.TITLE_DX, cl.TITLE_W)
+        self.assertEqual(cl.COLUMN_W - self._px(".body", "left") - cl.TITLE_DX - cl.LANE_W, cl.TITLE_W)
 
     def test_the_time_column_is_the_measured_one(self) -> None:
         self.assertEqual(self._px(".time", "width"), cl.TIME_W)
