@@ -334,5 +334,19 @@
   "calview.as_of": "Stand {time}",
   "calview.drawing": "Wird gezeichnet…",
   "calview.failed": "Kein frisches Bild: {msg}",
-  "calview.sources_failed": "Antwortet nicht: {names}"
+  "calview.sources_failed": "Antwortet nicht: {names}",
+  "panel.calendar.link": "Kalender als Bildadresse",
+  "panel.calendar.link.hint": "Eine Adresse, die nur das Kalenderbild ausliefert, zum Beispiel für einen Kurzbefehl auf dem Handy. Sie funktioniert ohne Anmeldung. Das Bild wird alle 15 Minuten neu gezeichnet.",
+  "panel.calendar.link.warning": "Wer die Adresse kennt, sieht euren Kalender. Gib sie nur an Leute weiter, die das dürfen.",
+  "panel.calendar.link.create": "Adresse erzeugen",
+  "panel.calendar.link.renew": "Neue Adresse",
+  "panel.calendar.link.renew.confirm": "Die bisherige Adresse funktioniert dann nicht mehr. Jeder Kurzbefehl damit braucht die neue. Fortfahren?",
+  "panel.calendar.link.off": "Abschalten",
+  "panel.calendar.link.off.confirm": "Die Adresse funktioniert dann nicht mehr, Kurzbefehle damit zeigen kein Bild. Fortfahren?",
+  "panel.calendar.link.external": "Von überall",
+  "panel.calendar.link.internal": "Nur zu Hause",
+  "panel.calendar.link.turned": "Quer gedreht",
+  "panel.calendar.link.turned.hint": "Füllt das hochkant gehaltene Handy; zum Lesen quer halten.",
+  "panel.calendar.link.copy": "Kopieren",
+  "panel.calendar.link.copied": "Kopiert"
 }

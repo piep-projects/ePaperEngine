@@ -334,5 +334,19 @@
   "calview.as_of": "As of {time}",
   "calview.drawing": "Drawing…",
   "calview.failed": "Could not draw a fresh picture: {msg}",
-  "calview.sources_failed": "Not answering: {names}"
+  "calview.sources_failed": "Not answering: {names}",
+  "panel.calendar.link": "Calendar as a picture address",
+  "panel.calendar.link.hint": "An address that hands out nothing but the calendar as a picture, for example for a shortcut on a phone. It works without a login. The picture is redrawn every 15 minutes.",
+  "panel.calendar.link.warning": "Whoever knows the address sees your calendar. Pass it on only to people who may.",
+  "panel.calendar.link.create": "Create address",
+  "panel.calendar.link.renew": "New address",
+  "panel.calendar.link.renew.confirm": "The current address stops working. Every shortcut that uses it needs the new one. Continue?",
+  "panel.calendar.link.off": "Switch off",
+  "panel.calendar.link.off.confirm": "The address stops working and every shortcut that uses it goes blank. Continue?",
+  "panel.calendar.link.external": "From anywhere",
+  "panel.calendar.link.internal": "At home only",
+  "panel.calendar.link.turned": "Turned sideways",
+  "panel.calendar.link.turned.hint": "Fills a phone held upright; hold it sideways to read.",
+  "panel.calendar.link.copy": "Copy",
+  "panel.calendar.link.copied": "Copied"
 }

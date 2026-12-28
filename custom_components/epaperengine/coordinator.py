@@ -776,6 +776,10 @@ class EPaperEngineCoordinator:
         """
         self._async_refresh_target(render=False)
         self.async_request_render("timer")
+        # With the calendar on the wall that run fetches the events anyway and
+        # passes them on (``async_render_document``).
+        if self.target.view != VIEW_CALENDAR:
+            self._async_draw_in_background()
 
     async def _async_probe_tick(self, _now: datetime) -> None:
         await self.async_refresh_display()
@@ -1004,11 +1008,53 @@ class EPaperEngineCoordinator:
             "on_wall": self.target.view == VIEW_CALENDAR,
         }
 
+    @property
+    def picture_file(self) -> Path:
+        return Path(mediapath.media_root(self.config)) / mediapath.CALENDAR_PICTURE
+
+    @property
+    def picture_token(self) -> str | None:
+        """The secret in the picture's address; ``None`` while there is none [P64]."""
+        return self.state.get("picture_token")
+
+    async def async_set_picture_token(self, token: str | None) -> None:
+        self.state["picture_token"] = token
+        await self.store.async_save_state(self.state)
+        if token:
+            self._async_draw_in_background()
+
+    @callback
+    def _async_draw_in_background(
+        self, answered: tuple[dict[str, Any], dict[str, str]] | None = None
+    ) -> None:
+        """Keep the picture behind the address current [P64].
+
+        Whoever opens it cannot wait for a drawing, so it is made ahead of time.
+        ``answered`` hands over events that were just fetched for the wall: the
+        calendars must not be asked twice at once [P57].
+        """
+        if not self.picture_token:
+            return
+        if self._picture_task is not None and not self._picture_task.done():
+            return
+
+        async def _draw() -> dict[str, str]:
+            return await self._async_draw_calendar_picture(answered)
+
+        self._picture_task = self.hass.async_create_background_task(
+            _draw(), "epaperengine calendar picture"
+        )
+        self._picture_task.add_done_callback(self._picture_drawn)
+
+    @staticmethod
+    def _picture_drawn(task: asyncio.Task[dict[str, str]]) -> None:
+        if not task.cancelled() and (err := task.exception()):
+            _LOGGER.warning("Could not draw the calendar picture: %s", err)
+
     def _calendar_picture_at(self) -> str | None:
         """When the stored picture was drawn. Blocking; call in the executor."""
-        path = Path(mediapath.media_root(self.config)) / mediapath.CALENDAR_PICTURE
         try:
-            return dt_util.utc_from_timestamp(path.stat().st_mtime).isoformat()
+            return dt_util.utc_from_timestamp(self.picture_file.stat().st_mtime).isoformat()
         except OSError:
             return None
 
@@ -1038,8 +1084,10 @@ class EPaperEngineCoordinator:
             "failed": failed,
         }
 
-    async def _async_draw_calendar_picture(self) -> dict[str, str]:
-        events, failed = await self.async_calendar_events()
+    async def _async_draw_calendar_picture(
+        self, answered: tuple[dict[str, Any], dict[str, str]] | None = None
+    ) -> dict[str, str]:
+        events, failed = answered or await self.async_calendar_events()
         document = self.render_document()
         # Only what the page needs: the display's PIN has no business in here.
         await self.addon.async_calendar(
@@ -1228,6 +1276,7 @@ class EPaperEngineCoordinator:
             return document
         events, failed = await self.async_calendar_events()
         document["calendar"] = {**document["calendar"], "events": events, "failed": failed}
+        self._async_draw_in_background((events, failed))
         return document
 
     def render_document(self) -> dict[str, Any]:

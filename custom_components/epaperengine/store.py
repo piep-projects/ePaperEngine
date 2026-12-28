@@ -179,6 +179,9 @@ def default_state() -> dict[str, Any]:
         # ``since`` rather than borrowing the manual override's.
         "guests_active": False,
         "guests_since": None,
+        # The secret part of the calendar picture's address [P64]. State rather
+        # than configuration: ``config/get`` is open to the whole household.
+        "picture_token": None,
     }
 
 

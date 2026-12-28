@@ -50,6 +50,7 @@ from .const import (
     PLATFORMS,
 )
 from .coordinator import EPaperEngineCoordinator
+from .picture_link import CalendarPictureView
 from .services import async_register_services, async_unregister_services
 from .store import EPaperEngineStore
 from .websocket_api import async_register as async_register_ws
@@ -160,6 +161,7 @@ async def _async_register_frontend(hass: HomeAssistant, version: str) -> None:
                 StaticPathConfig(I18N_STATIC_URL, str(here / I18N_DIRNAME), True),
             ]
         )
+        hass.http.register_view(CalendarPictureView(hass))
         hass.data[_STATIC_REGISTERED] = True
         _LOGGER.info("Serving frontend translation catalogs at %s", I18N_STATIC_URL)
 

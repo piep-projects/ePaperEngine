@@ -31,6 +31,7 @@ from .const import (
     DOMAIN,
     VIEWS,
     WS_CALENDAR_ANNIVERSARIES,
+    WS_CALENDAR_LINK,
     WS_CALENDAR_MIRROR,
     WS_CALENDAR_PICTURE,
     WS_CALENDAR_PROBE,
@@ -50,7 +51,7 @@ from .const import (
     WS_SET_VIEW,
     WS_STATUS,
 )
-from . import calendar_mirror
+from . import calendar_mirror, picture_link
 from .addon import AddonError
 from .coordinator import EPaperEngineCoordinator
 from .recipes import SEARCH_LIMIT
@@ -85,6 +86,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_calendar_mirror,
         ws_calendar_targets,
         ws_calendar_picture,
+        ws_calendar_link,
     ):
         websocket_api.async_register_command(hass, handler)
 
@@ -569,3 +571,29 @@ async def ws_calendar_picture(hass, connection, msg) -> None:
         connection.send_error(msg["id"], "addon", str(err))
         return
     connection.send_result(msg["id"], answer)
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_CALENDAR_LINK,
+        # Without an action the command only reads.
+        vol.Optional("action"): vol.In(("new", "off")),
+    }
+)
+@websocket_api.async_response
+async def ws_calendar_link(hass, connection, msg) -> None:
+    """The picture's address without a login: show it, renew it, drop it [P64].
+
+    Admin-only, reading included: the address *is* the key to the household's
+    calendar, for anybody it is passed on to.
+    """
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "ePaperEngine is not set up")
+        return
+    if action := msg.get("action"):
+        await coordinator.async_set_picture_token(
+            picture_link.new_token() if action == "new" else None
+        )
+    connection.send_result(msg["id"], picture_link.addresses(hass, coordinator.picture_token))

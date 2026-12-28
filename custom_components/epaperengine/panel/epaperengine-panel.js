@@ -659,6 +659,79 @@ class EPaperEnginePanel extends HTMLElement {
     this._render();
   }
 
+  /** The picture's address without a login [P64]; no action only reads it. */
+  async _pictureLink(action) {
+    try {
+      this._link = await this._call({
+        type: "epaperengine/calendar/link",
+        ...(action ? { action } : {}),
+      });
+      this._linkCopied = false;
+      this._error = null;
+    } catch (err) {
+      this._error = this._message(err);
+    }
+    this._render();
+  }
+
+  _linkCard() {
+    if (!this.isAdmin) return "";
+    const link = this._link || {};
+    // picture_link.py: UPRIGHT and TURNED
+    const name = this._linkUpright ? "calendar.png" : "calendar-turned.png";
+    const field = (id, label, value) => `
+        <label>${esc(label)}</label>
+        <div class="inline">
+          <input id="${id}" readonly value="${esc(value + name)}">
+          <button class="plain" data-copy="${id}">${esc(
+            t(this._linkCopied === id ? "panel.calendar.link.copied" : "panel.calendar.link.copy"),
+          )}</button>
+        </div>`;
+    const outside = link.external;
+    const inside = link.internal || (outside ? null : `${location.origin}${link.path}`);
+    return `
+      <div class="card">
+        <h2>${esc(t("panel.calendar.link"))}</h2>
+        <div class="hint">${esc(t("panel.calendar.link.hint"))}</div>
+        ${
+          link.path
+            ? `<div class="row" style="margin-top:12px">
+                 <input type="checkbox" id="link-turned" ${this._linkUpright ? "" : "checked"}>
+                 <label for="link-turned">${esc(t("panel.calendar.link.turned"))}</label>
+               </div>
+               <div class="muted">${esc(t("panel.calendar.link.turned.hint"))}</div>` +
+              (outside ? field("link-external", t("panel.calendar.link.external"), outside) : "") +
+              (inside ? field("link-internal", t("panel.calendar.link.internal"), inside) : "")
+            : ""
+        }
+        <div class="note warn">${esc(t("panel.calendar.link.warning"))}</div>
+        <div class="actions">
+          ${
+            link.path
+              ? `<button class="plain" id="link-off">${esc(t("panel.calendar.link.off"))}</button>
+                 <button class="plain" id="link-new">${esc(t("panel.calendar.link.renew"))}</button>`
+              : `<button class="primary" id="link-new">${esc(t("panel.calendar.link.create"))}</button>`
+          }
+        </div>
+      </div>`;
+  }
+
+  /**
+   * The clipboard API needs https; on a plain address in the house the old way
+   * through a selected field still works.
+   */
+  async _copyLink(id) {
+    const input = this.shadowRoot.querySelector(`#${id}`);
+    try {
+      await navigator.clipboard.writeText(input.value);
+    } catch (err) {
+      input.select();
+      if (!document.execCommand("copy")) return; // selected — copy by hand
+    }
+    this._linkCopied = id;
+    this._render();
+  }
+
   /**
    * Mirror the Home Assistant-made calendars into the real ones [P53].
    *
@@ -865,6 +938,7 @@ class EPaperEnginePanel extends HTMLElement {
     // Admin-only command, so a household member is not sent into a guaranteed
     // "unauthorized" just by opening the page.
     if (tab === "calendar" && this.isAdmin) this._probeCalendar();
+    if (tab === "calendar" && this.isAdmin) this._pictureLink();
     if (tab === "calendar" && !this._mirrorTargets && this.isAdmin) this._loadMirrorTargets();
     this._render();
   }
@@ -937,8 +1011,10 @@ class EPaperEnginePanel extends HTMLElement {
           border: 1px solid var(--divider-color); border-radius: 6px;
           background: var(--card-background-color); color: var(--primary-text-color);
         }
+        input[type="checkbox"] { width: auto; flex: none; margin: 0; }
         .inline { display: flex; gap: 10px; align-items: flex-end; }
         .inline > * { flex: 1; }
+        .inline > button[data-copy] { flex: none; }
         .inline .unit { flex: none; padding-bottom: 9px; color: var(--secondary-text-color); font-size: 0.85rem; }
         .actions { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
         table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
@@ -1674,6 +1750,7 @@ class EPaperEnginePanel extends HTMLElement {
           .join("")}
         ${mirrorNote}
       </div>
+      ${this._linkCard()}
 
       <div class="card">
         <h2>${esc(t("panel.calendar.window"))}</h2>
@@ -2351,6 +2428,31 @@ class EPaperEnginePanel extends HTMLElement {
     on("#calendar-anniv", () => {
       this._collect();
       this._writeAnniversaries();
+    });
+    on("#link-new", () => {
+      if ((this._link || {}).path && !confirm(t("panel.calendar.link.renew.confirm"))) return;
+      this._collect();
+      this._pictureLink("new");
+    });
+    const linkTurned = root.querySelector("#link-turned");
+    if (linkTurned) {
+      linkTurned.onchange = () => {
+        this._collect();
+        this._linkUpright = !linkTurned.checked;
+        this._linkCopied = null;
+        this._render();
+      };
+    }
+    on("#link-off", () => {
+      if (!confirm(t("panel.calendar.link.off.confirm"))) return;
+      this._collect();
+      this._pictureLink("off");
+    });
+    root.querySelectorAll("[data-copy]").forEach((button) => {
+      button.onclick = () => {
+        this._collect();
+        this._copyLink(button.dataset.copy);
+      };
     });
     on("#calendar-mirror-preview", () => {
       this._collect();

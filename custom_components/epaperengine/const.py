@@ -126,6 +126,8 @@ WS_CALENDAR_TARGETS: Final = f"{DOMAIN}/calendar/targets"
 # The calendar as a picture for a phone or a Mac [P63], drawn on request and
 # whatever hangs on the wall. The wall is not touched.
 WS_CALENDAR_PICTURE: Final = f"{DOMAIN}/calendar/picture"
+# The same picture at an address that needs no login [P64]: show, renew, drop.
+WS_CALENDAR_LINK: Final = f"{DOMAIN}/calendar/link"
 
 # --- Services (FSD §3.1) ------------------------------------------------------
 SERVICE_GET_RENDER_DATA: Final = "get_render_data"
@@ -441,6 +443,9 @@ PANEL_ICON: Final = "mdi:image-frame"
 PANEL_FILENAME: Final = "epaperengine-panel.js"
 PANEL_STATIC_URL: Final = f"/{DOMAIN}_panel/{PANEL_FILENAME}"
 PANEL_CUSTOM_NAME: Final = "epaperengine-panel"  # custom element tag
+
+# The picture for a phone shortcut [P64]; ``picture_link.py`` says who may.
+PICTURE_LINK_URL: Final = "/api/epaperengine/picture/{token}/{name}"
 
 # The calendar page [P63]: a second panel with an address of its own. Its sidebar
 # title comes from the catalogs, because Home Assistant already has an entry

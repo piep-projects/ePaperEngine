@@ -422,10 +422,18 @@ def _draw_calendar_picture(document: dict[str, Any]) -> None:
     """
     text = wall_text.WallText(document.get("language"))
     shot, _page = _shoot_calendar(document, text, CALVIEW_DIR)
-    out = CALVIEW_DIR / "picture.png"
-    imaging.save_png(shot, out)
     layout = media_layout.media_paths((document.get("media") or {}).get("root"))
-    problem = delivery.copy_to_media([(out.read_bytes(), layout.preview / "calendar.png")])
+    copies = []
+    # Once more turned by 90 degrees clockwise [P64]: the picture preview of an
+    # iPhone shortcut stays upright however the phone is held.
+    for name, image in (
+        ("calendar.png", shot),
+        ("calendar-turned.png", shot.transpose(Image.Transpose.ROTATE_270)),
+    ):
+        out = CALVIEW_DIR / f"out-{name}"
+        imaging.save_png(image, out)
+        copies.append((out.read_bytes(), layout.preview / name))
+    problem = delivery.copy_to_media(copies)
     if problem:
         raise RuntimeError(problem)
 

@@ -118,7 +118,7 @@ class TestCalendarPage(unittest.TestCase):
         server = (REPO_ROOT / "addon-epaperengine" / "server.py").read_text(encoding="utf-8")
         media = (COMPONENT / "mediapath.py").read_text(encoding="utf-8")
         self.assertIn('CALENDAR_PICTURE = "preview/calendar.png"', media)
-        self.assertIn('layout.preview / "calendar.png"', server)
+        self.assertIn('("calendar.png", shot)', server)
         self.assertIn(f'add_post("{self._const("ADDON_CALENDAR_PATH")}"', server)
 
     def test_the_picture_request_carries_no_display_section(self) -> None:

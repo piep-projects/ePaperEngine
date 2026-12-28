@@ -72,6 +72,8 @@ ADMIN_ONLY = {
     # act on the answer — the target is part of the source list, which lives
     # behind ``config/set``.
     "WS_CALENDAR_TARGETS",
+    # [P64] The address is the key: reading it is passing the calendar on.
+    "WS_CALENDAR_LINK",
 }
 
 
