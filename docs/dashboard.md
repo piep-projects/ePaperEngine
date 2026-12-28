@@ -118,7 +118,7 @@ until an administrator creates one. **New address** makes the old one useless,
 **Switch off** removes it. Away from home it works only if Home Assistant can be
 reached from outside.
 
-This needs integration 0.28.0 and add-on 0.29.0, or newer.
+This needs integration 0.28.1 and add-on 0.29.0, or newer.
 
 ## What is deliberately not on it
 

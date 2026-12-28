@@ -15,6 +15,7 @@ import hmac
 import json
 import logging
 import secrets
+from base64 import b64encode
 from email.utils import formatdate
 from pathlib import Path
 
@@ -26,8 +27,10 @@ from homeassistant.helpers.network import NoURLAvailableError, get_url
 from .addon import AddonError
 from .const import (
     CALVIEW_CUSTOM_NAME,
-    CALVIEW_STATIC_URL,
+    CALVIEW_FILENAME,
     DOMAIN,
+    I18N_BASE_LANG,
+    I18N_DIRNAME,
     PANEL_TITLE,
     PICTURE_LINK_URL,
 )
@@ -51,23 +54,43 @@ HEADERS = {
 }
 
 
-def page(language: str, version: str) -> str:
-    """The page around the picture. Its script is the one of the calendar page."""
-    options = json.dumps({"language": language}).replace("<", "\\u003c")
+def page(language: str, picture: bytes, drawn: float) -> str:
+    """The page around the picture, with **everything it needs inside** [P65].
+
+    A phone shortcut may hand the web view only the text of this page, without
+    its address. Then no script, catalog or picture could be loaded from beside
+    it, and the first build stayed blank without a word. The picture is a plain
+    ``<img>`` so that it shows even where scripts do not run. Blocking: reads files.
+    """
+    here = Path(__file__).parent
+    texts: dict[str, str] = {}
+    for lang in (I18N_BASE_LANG, language.split("-")[0]):
+        try:
+            catalog = json.loads(
+                (here / I18N_DIRNAME / f"{lang}.json").read_text(encoding="utf-8")
+            )
+        except (OSError, ValueError):
+            continue
+        texts.update({k: v for k, v in catalog.items() if k.startswith("calview.")})
+    options = json.dumps(
+        {"language": language, "texts": texts, "at": int(drawn * 1000)}
+    ).replace("<", "\\u003c")
+    script = (here / "panel" / CALVIEW_FILENAME).read_text(encoding="utf-8")
     return f"""<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>{PANEL_TITLE}</title>
-<style>html, body {{ margin: 0; height: 100%; background: #1c1c1c; }}</style>
+<style>html, body {{ margin: 0; height: 100%; background: #1c1c1c; }} #plain {{ width: 100%; }}</style>
 </head>
 <body>
+<img id="plain" alt="" src="data:image/png;base64,{b64encode(picture).decode()}">
 <script type="module">
-import "{CALVIEW_STATIC_URL}?v={version}";
+{script}
 const view = document.createElement("{CALVIEW_CUSTOM_NAME}");
 document.body.append(view);
-view.alone = {options};
+view.alone = {{ ...{options}, picture: document.querySelector("#plain").src }};
 </script>
 </body>
 </html>
@@ -111,9 +134,8 @@ class CalendarPictureView(HomeAssistantView):
     name = f"api:{DOMAIN}:calendar_picture"
     requires_auth = False
 
-    def __init__(self, hass: HomeAssistant, version: str) -> None:
+    def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
-        self._version = version
 
     @staticmethod
     def _read(path: Path) -> tuple[bytes, float]:
@@ -123,15 +145,9 @@ class CalendarPictureView(HomeAssistantView):
         coordinator = next(iter((self._hass.data.get(DOMAIN) or {}).values()), None)
         if coordinator is None or not matches(token, coordinator.picture_token):
             raise web.HTTPNotFound
-        if name == PAGE:
-            return web.Response(
-                text=page(self._hass.config.language, self._version),
-                content_type="text/html",
-                headers=HEADERS,
-            )
-        if name not in (UPRIGHT, TURNED):
+        if name not in (PAGE, UPRIGHT, TURNED):
             raise web.HTTPNotFound
-        path: Path = coordinator.picture_file.with_name(name)
+        path: Path = coordinator.picture_file.with_name(UPRIGHT if name == PAGE else name)
         try:
             body, drawn = await self._hass.async_add_executor_job(self._read, path)
         except OSError:
@@ -142,6 +158,11 @@ class CalendarPictureView(HomeAssistantView):
             except (AddonError, OSError) as err:
                 _LOGGER.warning("No calendar picture to hand out: %s", err)
                 raise web.HTTPServiceUnavailable from err
+        if name == PAGE:
+            text = await self._hass.async_add_executor_job(
+                page, self._hass.config.language, body, drawn
+            )
+            return web.Response(text=text, content_type="text/html", headers=HEADERS)
         return web.Response(
             body=body,
             content_type="image/png",

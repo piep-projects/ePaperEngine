@@ -12,7 +12,8 @@
  * The same page also works without Home Assistant around it [P65]: behind the
  * secret address of picture_link.py, for the web view of a phone shortcut. That
  * window brings its own X and never rotates, so the turn button does the work.
- * There is no hass then; the picture is simply fetched from beside the page.
+ * There is no hass then: picture and texts come inside the page, because the
+ * shortcut may pass on its text without its address.
  *
  * The picture sits in a modal dialog because the browser paints that above
  * everything else, Home Assistant's own sidebar and header included.
@@ -64,7 +65,7 @@ class EPaperEngineCalendar extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._hass = null;
-    this._alone = null; // { language } when running behind the secret address
+    this._alone = null; // { language, texts, at, picture } behind the secret address
     this._cat = null;
     this._drawnAt = 0;
     this._idleTimer = null;
@@ -131,8 +132,12 @@ class EPaperEngineCalendar extends HTMLElement {
 
   async _start() {
     const lang = String((this._alone || this._hass).language || "en").split("-")[0];
-    const [base, own] = await Promise.all([catalog("en"), lang === "en" ? {} : catalog(lang)]);
-    this._cat = { ...base, ...own };
+    if (this._alone) {
+      this._cat = this._alone.texts;
+    } else {
+      const [base, own] = await Promise.all([catalog("en"), lang === "en" ? {} : catalog(lang)]);
+      this._cat = { ...base, ...own };
+    }
     for (const [id, key] of [["close", "close"], ["turn", "turn"], ["full", "fullscreen"]]) {
       const button = this.shadowRoot.querySelector(`#${id}`);
       button.title = this._t(`calview.${key}`);
@@ -172,15 +177,22 @@ class EPaperEngineCalendar extends HTMLElement {
     }
   }
 
-  /** Behind the secret address: the picture lies right beside this page. */
+  /** The picture that came along first; later a newer one, if there is a way to it. */
   async _fetchPicture() {
+    if (!this._at) {
+      this._img.src = this._alone.picture;
+      this._img.hidden = false;
+      this._at = this._alone.at;
+      return;
+    }
+    if (!location.protocol.startsWith("http")) return;
     const answer = await fetch("calendar.png", { cache: "no-store" });
     if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
     const old = this._img.src;
     this._img.src = URL.createObjectURL(await answer.blob());
     this._img.hidden = false;
-    if (old) URL.revokeObjectURL(old);
-    this._at = answer.headers.get("Last-Modified") || new Date().toISOString();
+    if (old.startsWith("blob:")) URL.revokeObjectURL(old);
+    this._at = answer.headers.get("Last-Modified") || this._at;
   }
 
   /**

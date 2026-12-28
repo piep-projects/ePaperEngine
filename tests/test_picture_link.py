@@ -50,10 +50,21 @@ class TestToken(unittest.TestCase):
 class TestTheDoor(unittest.TestCase):
     def test_the_page_is_behind_the_token_too(self) -> None:
         body = SOURCE[SOURCE.index("async def get(") :]
-        self.assertLess(body.index("matches(token"), body.index("name == PAGE"))
+        self.assertLess(body.index("matches(token"), body.index("PAGE"))
         panel = (COMPONENT / "panel" / "epaperengine-panel.js").read_text(encoding="utf-8")
         for source in (SOURCE, panel):
             self.assertIn('"calendar.html"', source)
+
+    def test_the_page_needs_nothing_from_beside_it(self) -> None:
+        """A shortcut may pass on the text without the address [P65]: a blank
+        page, and no message. So script and picture have to be inside."""
+        body = SOURCE[SOURCE.index("def page(") : SOURCE.index("def new_token")]
+        self.assertNotIn("STATIC_URL", body)
+        self.assertNotIn("import \"", body)
+        self.assertIn("data:image/png;base64,", body)
+        script = (COMPONENT / "panel" / "epaperengine-calendar.js").read_text(encoding="utf-8")
+        for closing in ("</script", "<!--", "\nimport ", "\nexport "):
+            self.assertNotIn(closing, script, "would break the page it is pasted into")
 
     def test_nothing_is_cached_or_passed_on(self) -> None:
         for header in ('"no-store"', '"no-referrer"', '"noindex"'):

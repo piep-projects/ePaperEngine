@@ -122,7 +122,7 @@ bis ein Administrator sie erzeugt. **Neue Adresse** macht die alte ungültig,
 **Abschalten** entfernt sie. Unterwegs geht es nur, wenn Home Assistant von
 außen erreichbar ist.
 
-Nötig sind Integration 0.28.0 und Add-on 0.29.0 oder neuer.
+Nötig sind Integration 0.28.1 und Add-on 0.29.0 oder neuer.
 
 ## Was absichtlich nicht darauf ist
 
