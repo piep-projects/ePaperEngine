@@ -15,6 +15,10 @@ Three calls, all over plain HTTP on the configured ``display.renderer_url``:
     rather than read out of the media tree, because the panel has to offer a
     picture *before* the first guest render has ever built an index — and only
     the add-on knows how to crop, hash and thumbnail one.
+``POST /calendar``
+    draw the calendar for a phone or a Mac [P63]. The one call that carries its
+    data along, because what it wants is not the view the wall is showing.
+    Answers when the picture lies in the media tree.
 ``GET /health``
     is the add-on there at all, and which version.
 
@@ -36,6 +40,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
     ADDON_BACKGROUNDS_PATH,
+    ADDON_CALENDAR_PATH,
     ADDON_DISPLAY_PATH,
     ADDON_HEALTH_PATH,
     ADDON_RENDER_PATH,
@@ -55,6 +60,8 @@ PROBE_TIMEOUT_S = 30
 # off the NAS and cropping whatever is new — seconds, not milliseconds, the first
 # time somebody drops a handful of pictures in.
 BACKGROUNDS_TIMEOUT_S = 120
+# Chromium has 60 s on the other side; a second viewer waits for the first.
+CALENDAR_TIMEOUT_S = 90
 
 
 class AddonError(RuntimeError):
@@ -76,7 +83,7 @@ class AddonClient:
     def base(self) -> str:
         return self._base
 
-    async def _request(self, method: str, path: str, timeout: float, **params: Any) -> Any:
+    async def _request(self, method: str, path: str, timeout: float, body: Any = None, **params: Any) -> Any:
         session = async_get_clientsession(self._hass)
         url = f"{self._base}{path}"
         try:
@@ -84,17 +91,18 @@ class AddonClient:
                 method,
                 url,
                 params={k: str(v) for k, v in params.items() if v},
+                json=body,
                 timeout=aiohttp.ClientTimeout(total=timeout),
             ) as response:
-                body = await response.text()
+                answer = await response.text()
                 if response.status >= 400:
-                    raise AddonError(f"{url} answered HTTP {response.status}: {body[:200]}")
-                if not body:
+                    raise AddonError(f"{url} answered HTTP {response.status}: {answer[:200]}")
+                if not answer:
                     return None
                 try:
                     return await response.json(content_type=None)
                 except ValueError:
-                    return body
+                    return answer
         except asyncio.TimeoutError as exc:
             raise AddonError(f"{url} did not answer within {timeout:.0f}s") from exc
         except aiohttp.ClientError as exc:
@@ -138,6 +146,10 @@ class AddonClient:
         except AddonError as exc:
             return {"total": 0, "backgrounds": [], "error": str(exc)}
         return dict(result or {})
+
+    async def async_calendar(self, document: dict[str, Any]) -> None:
+        """Draw the calendar picture. Raises :class:`AddonError` when it cannot."""
+        await self._request("POST", ADDON_CALENDAR_PATH, CALENDAR_TIMEOUT_S, body=document)
 
     async def async_health(self) -> dict[str, Any]:
         """Is the add-on there. Raises :class:`AddonError` when it is not."""

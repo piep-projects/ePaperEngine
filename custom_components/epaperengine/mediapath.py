@@ -50,6 +50,7 @@ SUBDIR_PREVIEW_BACKGROUNDS = "preview/backgrounds"
 
 WALL_CURRENT = "wall/current.png"
 PREVIEW_CURRENT = "preview/current.jpg"
+CALENDAR_PICTURE = "preview/calendar.png"  # written by the add-on [P63]
 
 
 def media_root(config: dict) -> str:

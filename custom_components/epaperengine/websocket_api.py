@@ -32,6 +32,7 @@ from .const import (
     VIEWS,
     WS_CALENDAR_ANNIVERSARIES,
     WS_CALENDAR_MIRROR,
+    WS_CALENDAR_PICTURE,
     WS_CALENDAR_PROBE,
     WS_CALENDAR_SYNC,
     WS_CALENDAR_TARGETS,
@@ -50,6 +51,7 @@ from .const import (
     WS_STATUS,
 )
 from . import calendar_mirror
+from .addon import AddonError
 from .coordinator import EPaperEngineCoordinator
 from .recipes import SEARCH_LIMIT
 
@@ -82,6 +84,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_calendar_anniversaries,
         ws_calendar_mirror,
         ws_calendar_targets,
+        ws_calendar_picture,
     ):
         websocket_api.async_register_command(hass, handler)
 
@@ -544,3 +547,25 @@ def ws_calendar_targets(hass, connection, msg) -> None:
     connection.send_result(
         msg["id"], {"targets": calendar_mirror.available_targets(hass)}
     )
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): WS_CALENDAR_PICTURE, vol.Optional("draw", default=False): bool}
+)
+@websocket_api.async_response
+async def ws_calendar_picture(hass, connection, msg) -> None:
+    """The calendar as a picture for a phone or a Mac [P63].
+
+    Open to the household: it shows what the wall shows anyway, and changes
+    nothing. The path is unsigned, like every other one here.
+    """
+    coordinator = _coordinator(hass)
+    if coordinator is None:
+        connection.send_error(msg["id"], "not_loaded", "ePaperEngine is not set up")
+        return
+    try:
+        answer = await coordinator.async_calendar_picture(draw=msg["draw"])
+    except AddonError as err:
+        connection.send_error(msg["id"], "addon", str(err))
+        return
+    connection.send_result(msg["id"], answer)

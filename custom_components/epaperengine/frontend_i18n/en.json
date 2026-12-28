@@ -325,5 +325,14 @@
   "panel.calendar.past_today": "Show today's past entries",
   "panel.calendar.past_today.hint": "Off by default: in the evening the morning's stand-up is noise. Birthdays, all-day entries and waste collections stay up either way.",
   "panel.calendar.waste_time": "Waste collection time",
-  "panel.calendar.waste_time.hint": "The time shown beside a waste collection on the wall, and the time written into its sync calendar. Collection calendars only name the day. After a change, the next sync replaces the entries already copied there."
+  "panel.calendar.waste_time.hint": "The time shown beside a waste collection on the wall, and the time written into its sync calendar. Collection calendars only name the day. After a change, the next sync replaces the entries already copied there.",
+  "card.calendar.open": "Open calendar",
+  "calview.sidebar": "Wall calendar",
+  "calview.close": "Close",
+  "calview.turn": "Rotate picture",
+  "calview.fullscreen": "Full screen",
+  "calview.as_of": "As of {time}",
+  "calview.drawing": "Drawing…",
+  "calview.failed": "Could not draw a fresh picture: {msg}",
+  "calview.sources_failed": "Not answering: {names}"
 }

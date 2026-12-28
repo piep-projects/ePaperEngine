@@ -34,6 +34,7 @@ COMPONENT = REPO_ROOT / "custom_components" / "epaperengine"
 FILES = (
     COMPONENT / "panel" / "epaperengine-panel.js",
     COMPONENT / "epaperengine-card.js",
+    COMPONENT / "panel" / "epaperengine-calendar.js",
 )
 
 
@@ -89,6 +90,44 @@ class TestElementRegistration(unittest.TestCase):
         self.assertIsNotNone(name, "PANEL_CUSTOM_NAME not found in const.py")
         source = (COMPONENT / "panel" / "epaperengine-panel.js").read_text(encoding="utf-8")
         self.assertIn(f'customElements.define("{name.group(1)}"', source)
+
+
+class TestCalendarPage(unittest.TestCase):
+    """The calendar page [P63]: names that live in two files each."""
+
+    def setUp(self) -> None:
+        self.const = (COMPONENT / "const.py").read_text(encoding="utf-8")
+        self.page = FILES[2].read_text(encoding="utf-8")
+
+    def _const(self, name: str) -> str:
+        match = re.search(rf'^{name}:\s*Final\s*=\s*"([^"]+)"', self.const, re.M)
+        self.assertIsNotNone(match, f"{name} not found in const.py")
+        return match.group(1)
+
+    def test_the_element_and_the_file_match(self) -> None:
+        self.assertIn(f'customElements.define("{self._const("CALVIEW_CUSTOM_NAME")}"', self.page)
+        self.assertEqual(self._const("CALVIEW_FILENAME"), FILES[2].name)
+
+    def test_the_card_opens_the_registered_address(self) -> None:
+        card = FILES[1].read_text(encoding="utf-8")
+        self.assertIn(f'CALENDAR_PATH = "/{self._const("CALVIEW_URL_PATH")}"', card)
+        self.assertIn('id="calendar"', card)
+        self.assertIn('querySelector("#calendar")', card)
+
+    def test_both_halves_name_the_same_file_and_endpoint(self) -> None:
+        server = (REPO_ROOT / "addon-epaperengine" / "server.py").read_text(encoding="utf-8")
+        media = (COMPONENT / "mediapath.py").read_text(encoding="utf-8")
+        self.assertIn('CALENDAR_PICTURE = "preview/calendar.png"', media)
+        self.assertIn('layout.preview / "calendar.png"', server)
+        self.assertIn(f'add_post("{self._const("ADDON_CALENDAR_PATH")}"', server)
+
+    def test_the_picture_request_carries_no_display_section(self) -> None:
+        """The MDC PIN travels in ``get_render_data`` and nowhere else (FSD §4)."""
+        source = (COMPONENT / "coordinator.py").read_text(encoding="utf-8")
+        start = source.index("async def _async_draw_calendar_picture")
+        body = source[start : source.index("    async def ", start + 10)]
+        self.assertNotIn('"display"', body)
+        self.assertNotIn("async_calendar(document", body)
 
 
 class TestWebSocketCommands(unittest.TestCase):
@@ -152,7 +191,7 @@ class TestWayBackToTheDashboard(unittest.TestCase):
     came from, and no log anywhere says so.
     """
 
-    PANEL, CARD = FILES
+    PANEL, CARD, CALVIEW = FILES
 
     def _keys(self, path: pathlib.Path) -> set[str]:
         return set(re.findall(r'"(epaperengine:[a-z]+)"', path.read_text(encoding="utf-8")))
@@ -180,6 +219,7 @@ class TestWayBackToTheDashboard(unittest.TestCase):
             card,
             "panel and card disagree about the return-path keys",
         )
+        self.assertEqual(panel, self._keys(self.CALVIEW), "the calendar page's X leads elsewhere")
         self.assertEqual(len(panel), 2, f"expected two keys, found {sorted(panel)}")
 
     def test_the_card_writes_both(self) -> None:

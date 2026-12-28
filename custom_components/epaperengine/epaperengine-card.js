@@ -29,6 +29,7 @@ const ICON = "mdi:image-frame"; // shared with the sidebar panel (const.py PANEL
 const RETURN_KEY = "epaperengine:return";
 const DASHBOARD_KEY = "epaperengine:dashboard";
 const PANEL_PATH = "/epaperengine"; // const.py PANEL_URL_PATH
+const CALENDAR_PATH = "/epaperengine-calendar"; // const.py CALVIEW_URL_PATH
 const POLL_MS = 15000;
 
 // The five chips. Order is display order, not priority — the priority list is
@@ -71,6 +72,7 @@ const I18N_EMERGENCY = {
   "card.preview.hide": "Hide preview",
   "card.chip.auto": "Automatic",
   "card.settings": "Settings",
+  "card.calendar.open": "Open calendar",
   "view.calendar": "Calendar",
   "view.recipes": "Recipes",
   "view.photos": "Photos",
@@ -287,14 +289,14 @@ class EPaperEngineCard extends HTMLElement {
     }
   }
 
-  _openPanel() {
+  _open(path) {
     // The precise return path: this exact trip started here.
     try {
       sessionStorage.setItem(RETURN_KEY, location.pathname + location.search);
     } catch (err) {
       /* private mode — the panel falls back to DASHBOARD_KEY, then to "/" */
     }
-    history.pushState(null, "", PANEL_PATH);
+    history.pushState(null, "", path);
     window.dispatchEvent(new CustomEvent("location-changed", { bubbles: true, composed: true }));
   }
 
@@ -352,6 +354,12 @@ class EPaperEngineCard extends HTMLElement {
           background: var(--primary-color); color: var(--text-primary-color, #fff);
           font: inherit; font-weight: 600; cursor: pointer;
         }
+        .open {
+          display: flex; align-items: center; justify-content: center; gap: 8px;
+          width: 100%; margin-top: 12px; padding: 9px; border-radius: 6px;
+          border: 1px solid var(--primary-color); background: none;
+          color: var(--primary-color); font: inherit; font-weight: 600; cursor: pointer;
+        }
         .muted { color: var(--secondary-text-color); }
       </style>
       <ha-card><div class="body"></div></ha-card>
@@ -388,7 +396,7 @@ class EPaperEngineCard extends HTMLElement {
     const status = this._status;
     body.innerHTML = head + this._faultStrip(status) + this._manualStrip(status) +
       this._wallBlock(status) + this._nextBlock(status) + this._guestStrip(status) +
-      this._previewBlock(status) + this._chips(status);
+      this._previewBlock(status) + this._chips(status) + this._calendarButton();
     this._wire();
   }
 
@@ -470,6 +478,13 @@ class EPaperEngineCard extends HTMLElement {
     </div>`;
   }
 
+  /** The calendar in full screen, whatever hangs on the wall [P63]. */
+  _calendarButton() {
+    return `<button class="open" id="calendar">
+      <ha-icon icon="mdi:calendar-month"></ha-icon>${esc(t("card.calendar.open"))}
+    </button>`;
+  }
+
   /**
    * Guest mode, and the one control that ends it.
    *
@@ -518,7 +533,9 @@ class EPaperEngineCard extends HTMLElement {
   _wire() {
     const root = this.shadowRoot;
     const settings = root.querySelector("#settings");
-    if (settings) settings.onclick = () => this._openPanel();
+    if (settings) settings.onclick = () => this._open(PANEL_PATH);
+    const calendar = root.querySelector("#calendar");
+    if (calendar) calendar.onclick = () => this._open(CALENDAR_PATH);
     const preview = root.querySelector("#preview");
     if (preview) preview.onclick = () => this._togglePreview();
     const auto = root.querySelector("#auto");

@@ -46,6 +46,7 @@ OPEN_TO_THE_HOUSEHOLD = {
     "WS_RECIPES_SYNC",  # [2026-08-31, Wolfgang] rate-limited instead of locked
     "WS_RECIPES_SELECT",  # [2026-08-31, Wolfgang] tonight's dinner, not config
     "WS_GUESTS_SET",
+    "WS_CALENDAR_PICTURE",  # [P63] what the wall shows anyway, changes nothing
     # [2026-09-02, Wolfgang] It writes into a calendar outside this house,
     # which is why it was locked — but it can only write the number the wall
     # is already showing, into calendars an administrator configured, and

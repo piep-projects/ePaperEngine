@@ -29,9 +29,16 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, Event, HomeAssistant
 
 from .const import (
+    CALVIEW_CUSTOM_NAME,
+    CALVIEW_FILENAME,
+    CALVIEW_ICON,
+    CALVIEW_STATIC_URL,
+    CALVIEW_TITLE_KEY,
+    CALVIEW_URL_PATH,
     CARD_FILENAME,
     CARD_WWW_URL,
     DOMAIN,
+    I18N_BASE_LANG,
     I18N_DIRNAME,
     I18N_STATIC_URL,
     PANEL_CUSTOM_NAME,
@@ -116,6 +123,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     if not hass.data.get(DOMAIN):
         async_unregister_services(hass)
         frontend.async_remove_panel(hass, PANEL_URL_PATH)
+        frontend.async_remove_panel(hass, CALVIEW_URL_PATH)
 
 
 def _version() -> str:
@@ -144,6 +152,9 @@ async def _async_register_frontend(hass: HomeAssistant, version: str) -> None:
                 StaticPathConfig(
                     PANEL_STATIC_URL, str(here / "panel" / PANEL_FILENAME), False
                 ),
+                StaticPathConfig(
+                    CALVIEW_STATIC_URL, str(here / "panel" / CALVIEW_FILENAME), False
+                ),
                 # One shared catalog per language for panel *and* card, fetched
                 # as ``<url>/<lang>.json?v=<version>``; the query busts the cache.
                 StaticPathConfig(I18N_STATIC_URL, str(here / I18N_DIRNAME), True),
@@ -152,26 +163,51 @@ async def _async_register_frontend(hass: HomeAssistant, version: str) -> None:
         hass.data[_STATIC_REGISTERED] = True
         _LOGGER.info("Serving frontend translation catalogs at %s", I18N_STATIC_URL)
 
-    if PANEL_URL_PATH in hass.data.get("frontend_panels", {}):
-        return
-
-    frontend.async_register_built_in_panel(
-        hass,
-        component_name="custom",
-        sidebar_title=PANEL_TITLE,
-        sidebar_icon=PANEL_ICON,
-        frontend_url_path=PANEL_URL_PATH,
-        require_admin=False,
-        config={
-            "_panel_custom": {
-                "name": PANEL_CUSTOM_NAME,
-                "embed_iframe": False,
-                "trust_external": False,
-                "module_url": f"{PANEL_STATIC_URL}?v={version}",
-            }
-        },
+    calview_title = await hass.async_add_executor_job(
+        _catalog_text, hass.config.language, CALVIEW_TITLE_KEY
     )
-    _LOGGER.info("Registered ePaperEngine sidebar panel at /%s", PANEL_URL_PATH)
+    for url_path, title, icon, element, module in (
+        (PANEL_URL_PATH, PANEL_TITLE, PANEL_ICON, PANEL_CUSTOM_NAME, PANEL_STATIC_URL),
+        (
+            CALVIEW_URL_PATH,
+            calview_title,
+            CALVIEW_ICON,
+            CALVIEW_CUSTOM_NAME,
+            CALVIEW_STATIC_URL,
+        ),
+    ):
+        if url_path in hass.data.get("frontend_panels", {}):
+            continue
+        frontend.async_register_built_in_panel(
+            hass,
+            component_name="custom",
+            sidebar_title=title,
+            sidebar_icon=icon,
+            frontend_url_path=url_path,
+            require_admin=False,
+            config={
+                "_panel_custom": {
+                    "name": element,
+                    "embed_iframe": False,
+                    "trust_external": False,
+                    "module_url": f"{module}?v={version}",
+                }
+            },
+        )
+        _LOGGER.info("Registered ePaperEngine sidebar panel at /%s", url_path)
+
+
+def _catalog_text(language: str, key: str) -> str:
+    """One string from the frontend catalogs, English when it is missing there."""
+    for lang in (language.split("-")[0], I18N_BASE_LANG):
+        path = Path(__file__).parent / I18N_DIRNAME / f"{lang}.json"
+        try:
+            text = json.loads(path.read_text(encoding="utf-8")).get(key)
+        except (OSError, ValueError):
+            continue
+        if text:
+            return str(text)
+    return PANEL_TITLE
 
 
 def _deploy_file(src: Path, dst: Path) -> bool:

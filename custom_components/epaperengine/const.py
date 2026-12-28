@@ -123,6 +123,9 @@ WS_CALENDAR_MIRROR: Final = f"{DOMAIN}/calendar/mirror"
 # this borrows. Offering the rest and failing later would be worse than not
 # offering them.
 WS_CALENDAR_TARGETS: Final = f"{DOMAIN}/calendar/targets"
+# The calendar as a picture for a phone or a Mac [P63], drawn on request and
+# whatever hangs on the wall. The wall is not touched.
+WS_CALENDAR_PICTURE: Final = f"{DOMAIN}/calendar/picture"
 
 # --- Services (FSD §3.1) ------------------------------------------------------
 SERVICE_GET_RENDER_DATA: Final = "get_render_data"
@@ -417,6 +420,7 @@ ADDON_HEALTH_PATH: Final = "/health"
 # than read out of the media tree: the panel has to offer a background *before*
 # the first guest render has ever produced an index (FSD §8.4).
 ADDON_BACKGROUNDS_PATH: Final = "/backgrounds"
+ADDON_CALENDAR_PATH: Final = "/calendar"
 DEFAULT_RENDERER_URL: Final = "http://homeassistant.local:8099"
 
 # --- Frontend translation catalogs (i18n concept §6) --------------------------
@@ -437,6 +441,16 @@ PANEL_ICON: Final = "mdi:image-frame"
 PANEL_FILENAME: Final = "epaperengine-panel.js"
 PANEL_STATIC_URL: Final = f"/{DOMAIN}_panel/{PANEL_FILENAME}"
 PANEL_CUSTOM_NAME: Final = "epaperengine-panel"  # custom element tag
+
+# The calendar page [P63]: a second panel with an address of its own. Its sidebar
+# title comes from the catalogs, because Home Assistant already has an entry
+# called "Calendar".
+CALVIEW_URL_PATH: Final = "epaperengine-calendar"
+CALVIEW_ICON: Final = "mdi:calendar-month"
+CALVIEW_FILENAME: Final = "epaperengine-calendar.js"
+CALVIEW_STATIC_URL: Final = f"/{DOMAIN}_panel/{CALVIEW_FILENAME}"
+CALVIEW_CUSTOM_NAME: Final = "epaperengine-calendar"
+CALVIEW_TITLE_KEY: Final = "calview.sidebar"
 
 CARD_FILENAME: Final = "epaperengine-card.js"
 CARD_WWW_URL: Final = f"/local/{CARD_FILENAME}"

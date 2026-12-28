@@ -325,5 +325,14 @@
   "panel.calendar.past_today": "Vergangene Termine des Tages zeigen",
   "panel.calendar.past_today.hint": "Aus als Vorgabe: am Abend ist das Morgen-Meeting nur noch Rauschen. Geburtstage, ganztägige Einträge und Müllabfuhren bleiben in jedem Fall stehen.",
   "panel.calendar.waste_time": "Uhrzeit der Müllabfuhr",
-  "panel.calendar.waste_time.hint": "Steht an der Wand neben der Müllabfuhr und wird so in den Sync-Kalender geschrieben. Müllkalender nennen nur den Tag. Nach einer Änderung ersetzt der nächste Abgleich die bereits kopierten Einträge."
+  "panel.calendar.waste_time.hint": "Steht an der Wand neben der Müllabfuhr und wird so in den Sync-Kalender geschrieben. Müllkalender nennen nur den Tag. Nach einer Änderung ersetzt der nächste Abgleich die bereits kopierten Einträge.",
+  "card.calendar.open": "Kalender öffnen",
+  "calview.sidebar": "Wandkalender",
+  "calview.close": "Schließen",
+  "calview.turn": "Bild drehen",
+  "calview.fullscreen": "Vollbild",
+  "calview.as_of": "Stand {time}",
+  "calview.drawing": "Wird gezeichnet…",
+  "calview.failed": "Kein frisches Bild: {msg}",
+  "calview.sources_failed": "Antwortet nicht: {names}"
 }

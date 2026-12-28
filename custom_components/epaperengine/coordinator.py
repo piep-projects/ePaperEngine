@@ -19,6 +19,7 @@ rate limit and has nothing to do with the render cycle.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from datetime import datetime, timedelta
@@ -170,6 +171,7 @@ class EPaperEngineCoordinator:
         self._manual_timer: CALLBACK_TYPE | None = None
         self._pending: tuple[str, bool] = ("startup", False)
         self._calendar_refreshed_at: datetime | None = None
+        self._picture_task: asyncio.Task[dict[str, str]] | None = None
         self._recipe_synced_at: datetime | None = None
         self._debouncer = Debouncer(
             hass,
@@ -1001,6 +1003,53 @@ class EPaperEngineCoordinator:
             "at": dt_util.now().isoformat(),
             "on_wall": self.target.view == VIEW_CALENDAR,
         }
+
+    def _calendar_picture_at(self) -> str | None:
+        """When the stored picture was drawn. Blocking; call in the executor."""
+        path = Path(mediapath.media_root(self.config)) / mediapath.CALENDAR_PICTURE
+        try:
+            return dt_util.utc_from_timestamp(path.stat().st_mtime).isoformat()
+        except OSError:
+            return None
+
+    async def async_calendar_picture(self, *, draw: bool) -> dict[str, Any]:
+        """The calendar as a picture, for a phone or a Mac [P63].
+
+        Without ``draw`` it only says where the last one lies and how old it is.
+        With it, the sources are asked and the add-on draws a new one. The view
+        on the wall plays no part, and nothing is pushed.
+
+        Two people opening the page at once share one drawing.
+        """
+        failed: dict[str, str] = {}
+        if draw:
+            if self._picture_task is None or self._picture_task.done():
+                self._picture_task = self.hass.async_create_task(
+                    self._async_draw_calendar_picture()
+                )
+            # Shielded: one viewer closing the page must not cancel the other's.
+            failed = await asyncio.shield(self._picture_task)
+        return {
+            "path": mediapath.media_url_path(
+                self.hass,
+                f"{mediapath.media_root(self.config)}/{mediapath.CALENDAR_PICTURE}",
+            ),
+            "at": await self.hass.async_add_executor_job(self._calendar_picture_at),
+            "failed": failed,
+        }
+
+    async def _async_draw_calendar_picture(self) -> dict[str, str]:
+        events, failed = await self.async_calendar_events()
+        document = self.render_document()
+        # Only what the page needs: the display's PIN has no business in here.
+        await self.addon.async_calendar(
+            {
+                "language": document["language"],
+                "media": document["media"],
+                "calendar": {**document["calendar"], "events": events, "failed": failed},
+            }
+        )
+        return failed
 
     async def async_write_back_anniversaries(
         self, *, dry_run: bool = True, limit: int | None = None

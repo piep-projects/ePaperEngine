@@ -64,6 +64,9 @@ HASH_MEMO_PATH = DATA_DIR / "photo_hashes.json"
 # from both would lose entries whenever they overlapped.
 BACKGROUND_MEMO_PATH = DATA_DIR / "background_hashes.json"
 WORK_DIR = DATA_DIR / "render"
+# The calendar picture for phones [P63] is drawn beside a run for the wall, so it
+# gets its own folder: page, screenshot and browser profile must not collide.
+CALVIEW_DIR = DATA_DIR / "render-calendar"
 
 # Result tokens of ``sensor.epaperengine_status``. Kept in step with the
 # integration's ``const.py``; the sensor is an ENUM and rejects anything else.
@@ -396,6 +399,37 @@ def _render_view(
     raise ViewNotBuilt(f"view '{view}' has no template yet (phase 5)")
 
 
+def _shoot_calendar(
+    document: dict[str, Any], text: wall_text.WallText, workdir: Path
+) -> tuple[Image.Image, calendar_layout.Page]:
+    """Lay out the calendar page and photograph it, not dithered yet."""
+    section = document.get("calendar") or {}
+    now = _document_now(section.get("now"))
+    page = calendar_layout.build_page(document, now=now, text=text)
+    html = renderer.render_html(
+        VIEW_CALENDAR,
+        {"language": text.language, "t": text, "page": page.as_dict()},
+        workdir,
+    )
+    return renderer.screenshot(html, workdir / "calendar.png", workdir), page
+
+
+def _draw_calendar_picture(document: dict[str, Any]) -> None:
+    """The calendar for a phone or a Mac [P63]: same page, no wall involved.
+
+    **Not dithered.** The raster is there for a panel with six inks; on a phone,
+    scaled down, it would only make the grey text grainy.
+    """
+    text = wall_text.WallText(document.get("language"))
+    shot, _page = _shoot_calendar(document, text, CALVIEW_DIR)
+    out = CALVIEW_DIR / "picture.png"
+    imaging.save_png(shot, out)
+    layout = media_layout.media_paths((document.get("media") or {}).get("root"))
+    problem = delivery.copy_to_media([(out.read_bytes(), layout.preview / "calendar.png")])
+    if problem:
+        raise RuntimeError(problem)
+
+
 def _render_calendar(
     document: dict[str, Any], text: wall_text.WallText
 ) -> tuple[Image.Image, dict[str, Any]]:
@@ -413,16 +447,7 @@ def _render_calendar(
     integration knows Home Assistant's time zone, and "today" is the one value
     the whole page hangs on.
     """
-    section = document.get("calendar") or {}
-    now = _document_now(section.get("now"))
-    page = calendar_layout.build_page(document, now=now, text=text)
-
-    html = renderer.render_html(
-        VIEW_CALENDAR,
-        {"language": text.language, "t": text, "page": page.as_dict()},
-        WORK_DIR,
-    )
-    shot = renderer.screenshot(html, WORK_DIR / "calendar.png", WORK_DIR)
+    shot, page = _shoot_calendar(document, text, WORK_DIR)
     return imaging.dither_spectra(shot), {
         "days": page.shown_days,
         "entries": page.shown_entries,
@@ -915,6 +940,21 @@ async def handle_backgrounds(request: web.Request) -> web.Response:
     )
 
 
+_calendar_lock = asyncio.Lock()
+
+
+async def handle_calendar(request: web.Request) -> web.Response:
+    """Draw the calendar picture and answer once it lies in the media tree [P63]."""
+    document = await request.json()
+    try:
+        async with _calendar_lock:
+            await asyncio.to_thread(_draw_calendar_picture, document)
+    except Exception as exc:  # noqa: BLE001 - the viewer is told, the wall is not affected
+        _LOGGER.exception("Calendar picture failed")
+        return web.Response(status=500, text=f"{type(exc).__name__}: {exc}")
+    return web.json_response({"drawn": True})
+
+
 def _note_fetch(request: web.Request, what: str) -> None:
     """Record who came for the file — the only proof the display took it.
 
@@ -965,11 +1005,13 @@ async def main() -> None:
             "401. Is the entrypoint running through with-contenv (run.sh)?"
         )
 
-    app = web.Application()
+    # A month of several calendars fits easily, the default limit of 1 MB may not.
+    app = web.Application(client_max_size=8 * 1024**2)
     app.router.add_get("/health", handle_health)
     app.router.add_post("/render", handle_render)
     app.router.add_get("/display", handle_display)
     app.router.add_get("/backgrounds", handle_backgrounds)
+    app.router.add_post("/calendar", handle_calendar)
     app.router.add_get("/content.json", handle_content)
     app.router.add_get("/image", handle_image)
     app.router.add_get("/preview", handle_preview)
