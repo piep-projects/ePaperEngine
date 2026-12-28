@@ -65,6 +65,14 @@ const SEARCH_DEBOUNCE_MS = 250;
 // 1 m on the real panel).
 const RECIPE_SLOTS = 3;
 
+// What the calendar's secret address may end in (picture_link.py: PAGE, TURNED,
+// UPRIGHT) and the label it goes by. The first one is offered first.
+const LINK_FILES = [
+  ["calendar.html", "page"],
+  ["calendar-turned.png", "turned"],
+  ["calendar.png", "upright"],
+];
+
 // The script faces the add-on ships (const.py GUEST_FONTS, and the FONTS table
 // of the add-on's guest_layout.py). The three are kept in step by
 // tests/test_guest_layout.py; the labels are the family names and are the same
@@ -677,8 +685,7 @@ class EPaperEnginePanel extends HTMLElement {
   _linkCard() {
     if (!this.isAdmin) return "";
     const link = this._link || {};
-    // picture_link.py: UPRIGHT and TURNED
-    const name = this._linkUpright ? "calendar.png" : "calendar-turned.png";
+    const name = this._linkFile || LINK_FILES[0][0];
     const field = (id, label, value) => `
         <label>${esc(label)}</label>
         <div class="inline">
@@ -695,11 +702,13 @@ class EPaperEnginePanel extends HTMLElement {
         <div class="hint">${esc(t("panel.calendar.link.hint"))}</div>
         ${
           link.path
-            ? `<div class="row" style="margin-top:12px">
-                 <input type="checkbox" id="link-turned" ${this._linkUpright ? "" : "checked"}>
-                 <label for="link-turned">${esc(t("panel.calendar.link.turned"))}</label>
-               </div>
-               <div class="muted">${esc(t("panel.calendar.link.turned.hint"))}</div>` +
+            ? `<label>${esc(t("panel.calendar.link.what"))}</label>
+               <select id="link-what">${LINK_FILES.map(
+                 ([file, key]) =>
+                   `<option value="${file}" ${file === name ? "selected" : ""}>${esc(
+                     t(`panel.calendar.link.what.${key}`),
+                   )}</option>`,
+               ).join("")}</select>` +
               (outside ? field("link-external", t("panel.calendar.link.external"), outside) : "") +
               (inside ? field("link-internal", t("panel.calendar.link.internal"), inside) : "")
             : ""
@@ -2434,11 +2443,11 @@ class EPaperEnginePanel extends HTMLElement {
       this._collect();
       this._pictureLink("new");
     });
-    const linkTurned = root.querySelector("#link-turned");
-    if (linkTurned) {
-      linkTurned.onchange = () => {
+    const linkWhat = root.querySelector("#link-what");
+    if (linkWhat) {
+      linkWhat.onchange = () => {
         this._collect();
-        this._linkUpright = !linkTurned.checked;
+        this._linkFile = linkWhat.value;
         this._linkCopied = null;
         this._render();
       };

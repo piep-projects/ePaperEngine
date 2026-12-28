@@ -98,26 +98,27 @@ leads back to the dashboard.
 
 This needs both halves: integration 0.26.0 and add-on 0.28.0, or newer.
 
-### Only the picture, without Home Assistant
+### Without the Home Assistant app
 
-A shortcut can show just the picture. Closing it does not leave you in the Home
-Assistant app. In the panel, under **Calendar → Calendar as a picture address**,
-press **Create address** and copy it. On an iPhone, make a shortcut with two
-actions:
+A shortcut can show the calendar on its own. Closing it leads back to the home
+screen, not into the Home Assistant app. In the panel, under **Calendar →
+Calendar as a picture address**, press **Create address** and copy it. **Shows**
+decides what the address delivers:
 
-1. **Get Contents of URL**, with the copied address
-2. **Quick Look**, showing the result of the first
+| | |
+|---|---|
+| **Page with rotate button and zoom** | the calendar in a small page, for a shortcut with the action that shows a web page in a window of its own (German: *Webdarstellung anzeigen*) |
+| **Picture only**, turned sideways or upright | the bare PNG, for example for **Get Contents of URL** followed by **Quick Look** |
 
-Add it to the home screen. The preview does not rotate with the phone, so the
-address delivers the picture **turned sideways** unless you untick that. The
-picture is redrawn every 15 minutes.
+Then add the shortcut to the home screen. That window does not rotate with the
+phone, which is what the button is for. The picture is redrawn every 15 minutes.
 
 **Whoever knows the address sees your calendar, without a login.** There is none
 until an administrator creates one. **New address** makes the old one useless,
 **Switch off** removes it. Away from home it works only if Home Assistant can be
 reached from outside.
 
-This needs integration 0.27.0 and add-on 0.29.0, or newer.
+This needs integration 0.28.0 and add-on 0.29.0, or newer.
 
 ## What is deliberately not on it
 

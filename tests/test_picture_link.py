@@ -48,6 +48,17 @@ class TestToken(unittest.TestCase):
 
 
 class TestTheDoor(unittest.TestCase):
+    def test_the_page_is_behind_the_token_too(self) -> None:
+        body = SOURCE[SOURCE.index("async def get(") :]
+        self.assertLess(body.index("matches(token"), body.index("name == PAGE"))
+        panel = (COMPONENT / "panel" / "epaperengine-panel.js").read_text(encoding="utf-8")
+        for source in (SOURCE, panel):
+            self.assertIn('"calendar.html"', source)
+
+    def test_nothing_is_cached_or_passed_on(self) -> None:
+        for header in ('"no-store"', '"no-referrer"', '"noindex"'):
+            self.assertIn(header, SOURCE)
+
     def test_all_three_places_name_the_same_two_files(self) -> None:
         panel = (COMPONENT / "panel" / "epaperengine-panel.js").read_text(encoding="utf-8")
         server = (COMPONENT.parents[1] / "addon-epaperengine" / "server.py").read_text(
@@ -59,8 +70,8 @@ class TestTheDoor(unittest.TestCase):
 
     def test_the_token_is_checked_before_anything_is_read(self) -> None:
         body = SOURCE[SOURCE.index("async def get(") :]
-        self.assertLess(body.index("matches(token"), body.index("read_bytes"))
-        self.assertIn("HTTPNotFound", body[: body.index("read_bytes")])
+        self.assertLess(body.index("matches(token"), body.index("self._read"))
+        self.assertIn("HTTPNotFound", body[: body.index("self._read")])
 
     def test_the_token_is_not_part_of_what_the_household_reads(self) -> None:
         """``status`` and ``config/get`` are open; the token must be in neither."""

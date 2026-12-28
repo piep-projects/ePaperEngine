@@ -161,7 +161,7 @@ async def _async_register_frontend(hass: HomeAssistant, version: str) -> None:
                 StaticPathConfig(I18N_STATIC_URL, str(here / I18N_DIRNAME), True),
             ]
         )
-        hass.http.register_view(CalendarPictureView(hass))
+        hass.http.register_view(CalendarPictureView(hass, version))
         hass.data[_STATIC_REGISTERED] = True
         _LOGGER.info("Serving frontend translation catalogs at %s", I18N_STATIC_URL)
 

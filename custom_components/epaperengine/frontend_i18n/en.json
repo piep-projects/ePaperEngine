@@ -345,8 +345,10 @@
   "panel.calendar.link.off.confirm": "The address stops working and every shortcut that uses it goes blank. Continue?",
   "panel.calendar.link.external": "From anywhere",
   "panel.calendar.link.internal": "At home only",
-  "panel.calendar.link.turned": "Turned sideways",
-  "panel.calendar.link.turned.hint": "Fills a phone held upright; hold it sideways to read.",
+  "panel.calendar.link.what": "Shows",
+  "panel.calendar.link.what.page": "Page with rotate button and zoom",
+  "panel.calendar.link.what.turned": "Picture only, turned sideways",
+  "panel.calendar.link.what.upright": "Picture only, upright",
   "panel.calendar.link.copy": "Copy",
   "panel.calendar.link.copied": "Copied"
 }

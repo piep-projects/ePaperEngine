@@ -9,6 +9,11 @@
  * It opens with the picture drawn last and swaps in a fresh one when the add-on
  * has finished. Drawing never touches the wall.
  *
+ * The same page also works without Home Assistant around it [P65]: behind the
+ * secret address of picture_link.py, for the web view of a phone shortcut. That
+ * window brings its own X and never rotates, so the turn button does the work.
+ * There is no hass then; the picture is simply fetched from beside the page.
+ *
  * The picture sits in a modal dialog because the browser paints that above
  * everything else, Home Assistant's own sidebar and header included.
  */
@@ -59,6 +64,7 @@ class EPaperEngineCalendar extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._hass = null;
+    this._alone = null; // { language } when running behind the secret address
     this._cat = null;
     this._drawnAt = 0;
     this._idleTimer = null;
@@ -90,6 +96,12 @@ class EPaperEngineCalendar extends HTMLElement {
     if (first) this._start();
   }
 
+  set alone(options) {
+    this._alone = options;
+    this.shadowRoot.querySelector("#close").hidden = true;
+    this._start();
+  }
+
   connectedCallback() {
     this._leaving = false;
     if (!this._dialog.open) this._dialog.showModal();
@@ -118,7 +130,7 @@ class EPaperEngineCalendar extends HTMLElement {
   }
 
   async _start() {
-    const lang = String(this._hass.language || "en").split("-")[0];
+    const lang = String((this._alone || this._hass).language || "en").split("-")[0];
     const [base, own] = await Promise.all([catalog("en"), lang === "en" ? {} : catalog(lang)]);
     this._cat = { ...base, ...own };
     for (const [id, key] of [["close", "close"], ["turn", "turn"], ["full", "fullscreen"]]) {
@@ -136,11 +148,12 @@ class EPaperEngineCalendar extends HTMLElement {
 
   /** The stored picture first (only when nothing is on screen), then a fresh one. */
   async _draw() {
-    if (this._busy || !this._hass) return;
+    if (this._busy || !(this._hass || this._alone)) return;
     this._busy = true;
     this._error = "";
     this._status();
     try {
+      if (this._alone) return await this._fetchPicture();
       if (!this._at) {
         try {
           await this._show(await this._ask(false));
@@ -152,10 +165,22 @@ class EPaperEngineCalendar extends HTMLElement {
       await this._show(await this._ask(true));
     } catch (err) {
       this._error = (err && (err.message || err.code)) || String(err);
+    } finally {
+      this._drawnAt = Date.now();
+      this._busy = false;
+      this._status();
     }
-    this._drawnAt = Date.now();
-    this._busy = false;
-    this._status();
+  }
+
+  /** Behind the secret address: the picture lies right beside this page. */
+  async _fetchPicture() {
+    const answer = await fetch("calendar.png", { cache: "no-store" });
+    if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
+    const old = this._img.src;
+    this._img.src = URL.createObjectURL(await answer.blob());
+    this._img.hidden = false;
+    if (old) URL.revokeObjectURL(old);
+    this._at = answer.headers.get("Last-Modified") || new Date().toISOString();
   }
 
   /**
@@ -185,14 +210,16 @@ class EPaperEngineCalendar extends HTMLElement {
   _status() {
     const parts = [];
     if (this._at) {
-      const locale = (this._hass.locale && this._hass.locale.language) || this._hass.language;
+      const from = this._alone || this._hass;
+      const locale = (from.locale && from.locale.language) || from.language;
       const at = new Date(this._at);
       const today = at.toDateString() === new Date().toDateString();
       const form = { hour: "2-digit", minute: "2-digit" };
       if (!today) Object.assign(form, { day: "2-digit", month: "2-digit" });
       parts.push(this._t("calview.as_of", { time: new Intl.DateTimeFormat(locale, form).format(at) }));
     }
-    if (this._busy) parts.push(this._t("calview.drawing"));
+    // Alone it is a mere download, unless there is no picture at all yet.
+    if (this._busy && !(this._alone && this._at)) parts.push(this._t("calview.drawing"));
     if (this._error) parts.push(this._t("calview.failed", { msg: this._error }));
     if (this._note) parts.push(this._t("calview.sources_failed", { names: this._note }));
     const line = this.shadowRoot.querySelector("#status");
@@ -204,6 +231,10 @@ class EPaperEngineCalendar extends HTMLElement {
   // --- leaving --------------------------------------------------------------
   _leave() {
     if (this._leaving) return;
+    if (this._alone) {
+      if (!this._dialog.open) this._dialog.showModal(); // Esc: nowhere to go
+      return;
+    }
     this._leaving = true;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     let target = null;

@@ -345,8 +345,10 @@
   "panel.calendar.link.off.confirm": "Die Adresse funktioniert dann nicht mehr, Kurzbefehle damit zeigen kein Bild. Fortfahren?",
   "panel.calendar.link.external": "Von überall",
   "panel.calendar.link.internal": "Nur zu Hause",
-  "panel.calendar.link.turned": "Quer gedreht",
-  "panel.calendar.link.turned.hint": "Füllt das hochkant gehaltene Handy; zum Lesen quer halten.",
+  "panel.calendar.link.what": "Zeigt",
+  "panel.calendar.link.what.page": "Seite mit Dreh-Knopf und Zoom",
+  "panel.calendar.link.what.turned": "Nur das Bild, quer gedreht",
+  "panel.calendar.link.what.upright": "Nur das Bild, aufrecht",
   "panel.calendar.link.copy": "Kopieren",
   "panel.calendar.link.copied": "Kopiert"
 }

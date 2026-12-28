@@ -101,26 +101,28 @@ zurück.
 
 Nötig sind beide Hälften: Integration 0.26.0 und Add-on 0.28.0 oder neuer.
 
-### Nur das Bild, ohne Home Assistant
+### Ohne die Home-Assistant-App
 
-Ein Kurzbefehl kann allein das Bild zeigen. Nach dem Schließen steht man dann
-nicht in der Home-Assistant-App. Im Panel unter **Kalender → Kalender als
-Bildadresse** auf **Adresse erzeugen** drücken und sie kopieren. Auf dem iPhone
-einen Kurzbefehl mit zwei Aktionen anlegen:
+Ein Kurzbefehl kann den Kalender allein zeigen. Nach dem Schließen steht man
+wieder auf dem Home-Bildschirm, nicht in der Home-Assistant-App. Im Panel unter
+**Kalender → Kalender als Bildadresse** auf **Adresse erzeugen** drücken und sie
+kopieren. **Zeigt** legt fest, was die Adresse liefert:
 
-1. **Inhalte von URL abrufen**, mit der kopierten Adresse
-2. **Übersicht**, mit dem Ergebnis der ersten Aktion
+| | |
+|---|---|
+| **Seite mit Dreh-Knopf und Zoom** | der Kalender in einer kleinen Seite, für einen Kurzbefehl mit der Aktion **Webdarstellung anzeigen** |
+| **Nur das Bild**, quer gedreht oder aufrecht | das nackte PNG, zum Beispiel für **Inhalte von URL abrufen** und danach **Übersicht** |
 
-Dann zum Home-Bildschirm hinzufügen. Die Vorschau dreht sich nicht mit dem
-Handy, deshalb liefert die Adresse das Bild **quer gedreht**, solange das
-Häkchen gesetzt ist. Gezeichnet wird es alle 15 Minuten neu.
+Dann den Kurzbefehl zum Home-Bildschirm hinzufügen. Das Fenster dreht sich nicht
+mit dem Handy, dafür ist der Knopf da. Gezeichnet wird das Bild alle 15 Minuten
+neu.
 
 **Wer die Adresse kennt, sieht euren Kalender, ohne Anmeldung.** Es gibt keine,
 bis ein Administrator sie erzeugt. **Neue Adresse** macht die alte ungültig,
 **Abschalten** entfernt sie. Unterwegs geht es nur, wenn Home Assistant von
 außen erreichbar ist.
 
-Nötig sind Integration 0.27.0 und Add-on 0.29.0 oder neuer.
+Nötig sind Integration 0.28.0 und Add-on 0.29.0 oder neuer.
 
 ## Was absichtlich nicht darauf ist
 

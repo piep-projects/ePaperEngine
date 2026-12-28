@@ -12,8 +12,10 @@ like an address that does not exist.
 from __future__ import annotations
 
 import hmac
+import json
 import logging
 import secrets
+from email.utils import formatdate
 from pathlib import Path
 
 from aiohttp import web
@@ -22,7 +24,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
 from .addon import AddonError
-from .const import DOMAIN, PICTURE_LINK_URL
+from .const import (
+    CALVIEW_CUSTOM_NAME,
+    CALVIEW_STATIC_URL,
+    DOMAIN,
+    PANEL_TITLE,
+    PICTURE_LINK_URL,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,6 +38,40 @@ _LOGGER = logging.getLogger(__name__)
 # the turned one fills a phone that is held upright.
 UPRIGHT = "calendar.png"
 TURNED = "calendar-turned.png"
+# The picture in a small page with a turn button [P65], for the web view of a
+# phone shortcut. That one closes with an X of its own but never rotates.
+PAGE = "calendar.html"
+
+# Nothing here may end up in a cache, a search engine or a referrer: the address
+# is the secret.
+HEADERS = {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex",
+}
+
+
+def page(language: str, version: str) -> str:
+    """The page around the picture. Its script is the one of the calendar page."""
+    options = json.dumps({"language": language}).replace("<", "\\u003c")
+    return f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>{PANEL_TITLE}</title>
+<style>html, body {{ margin: 0; height: 100%; background: #1c1c1c; }}</style>
+</head>
+<body>
+<script type="module">
+import "{CALVIEW_STATIC_URL}?v={version}";
+const view = document.createElement("{CALVIEW_CUSTOM_NAME}");
+document.body.append(view);
+view.alone = {options};
+</script>
+</body>
+</html>
+"""
 
 
 def new_token() -> str:
@@ -69,26 +111,39 @@ class CalendarPictureView(HomeAssistantView):
     name = f"api:{DOMAIN}:calendar_picture"
     requires_auth = False
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, version: str) -> None:
         self._hass = hass
+        self._version = version
+
+    @staticmethod
+    def _read(path: Path) -> tuple[bytes, float]:
+        return path.read_bytes(), path.stat().st_mtime
 
     async def get(self, request: web.Request, token: str, name: str) -> web.Response:
         coordinator = next(iter((self._hass.data.get(DOMAIN) or {}).values()), None)
         if coordinator is None or not matches(token, coordinator.picture_token):
             raise web.HTTPNotFound
+        if name == PAGE:
+            return web.Response(
+                text=page(self._hass.config.language, self._version),
+                content_type="text/html",
+                headers=HEADERS,
+            )
         if name not in (UPRIGHT, TURNED):
             raise web.HTTPNotFound
         path: Path = coordinator.picture_file.with_name(name)
         try:
-            body = await self._hass.async_add_executor_job(path.read_bytes)
+            body, drawn = await self._hass.async_add_executor_job(self._read, path)
         except OSError:
             # Nothing drawn yet: the one time the caller has to wait.
             try:
                 await coordinator.async_calendar_picture(draw=True)
-                body = await self._hass.async_add_executor_job(path.read_bytes)
+                body, drawn = await self._hass.async_add_executor_job(self._read, path)
             except (AddonError, OSError) as err:
                 _LOGGER.warning("No calendar picture to hand out: %s", err)
                 raise web.HTTPServiceUnavailable from err
         return web.Response(
-            body=body, content_type="image/png", headers={"Cache-Control": "no-store"}
+            body=body,
+            content_type="image/png",
+            headers={**HEADERS, "Last-Modified": formatdate(drawn, usegmt=True)},
         )
