@@ -67,6 +67,8 @@ Knopf, der ihn beendet — *Besuch ist wieder weg*.
 sofort zurück. Die Fehleransicht hat keinen Chip — sie ist nichts, was jemand
 wählt.
 
+**Kalender öffnen** zeigt den Kalender im Vollbild, siehe unten.
+
 Das **Zahnrad** in der Kopfzeile öffnet das Panel in der Seitenleiste. Der
 Knopf **Dashboard** in der Kopfzeile des Panels führt zurück — und zwar auf
 genau das Dashboard, von dem aus das Zahnrad gedrückt wurde. Wurde das Panel
@@ -74,6 +76,30 @@ direkt über die Seitenleiste geöffnet, führt er auf das Dashboard, auf dem di
 Karte zuletzt zu sehen war, sonst auf das Standard-Dashboard. Ohne ihn wäre das
 Panel eine Sackgasse, sobald die Seitenleiste eingeklappt ist — auf einem Tablet
 der Normalfall.
+
+## Der Kalender auf Handy und Rechner
+
+Die Kalenderseite als Bild, gezeichnet wie für die Wand — **egal, was dort
+gerade hängt**. Das Öffnen ändert an der Wand nichts. Drei Wege führen hin:
+
+- der Knopf **Kalender öffnen** auf der Karte
+- der Eintrag **Wandkalender** in der Seitenleiste
+- ein Icon auf dem Home-Bildschirm des Handys: Die Seite hat die Adresse
+  `/epaperengine-calendar`, und die Home-Assistant-App öffnet
+  `homeassistant://navigate/epaperengine-calendar`. Auf dem iPhone einen
+  Kurzbefehl anlegen, der diese URL öffnet, und zum Home-Bildschirm hinzufügen.
+  Unter Android nimmt die Verknüpfungsverwaltung der App den Pfad.
+
+Zuerst erscheint das letzte Bild mit seiner Uhrzeit, dann das frisch
+gezeichnete. Wie lange das dauert, hängt vor allem davon ab, wie schnell die
+Kalender antworten.
+
+Zoomen geht mit zwei Fingern oder per Doppeltipp. Hochkant gibt es einen Knopf,
+der das Bild schirmfüllend dreht, auch bei Ausrichtungssperre. Wo der Browser es
+anbietet, gibt es einen Vollbildknopf. Das **X** oder Esc führt zum Dashboard
+zurück.
+
+Nötig sind beide Hälften: Integration 0.26.0 und Add-on 0.28.0 oder neuer.
 
 ## Was absichtlich nicht darauf ist
 

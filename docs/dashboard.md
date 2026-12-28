@@ -65,12 +65,38 @@ ends it — *Visitors have left*.
 overrides the priority for `manual_timeout_h` hours; *Automatic* hands it back
 immediately. The error view has no chip — it is not something anyone chooses.
 
+**Open calendar** shows the calendar full screen, see below.
+
 The **gear** in the header opens the sidebar panel. The **Dashboard** button in
 the panel's own header leads back — to the very dashboard the gear was pressed
 on. When the panel was opened straight from the sidebar it leads to the
 dashboard the card was last seen on, and failing that to the default dashboard.
 Without it the panel is a dead end as soon as the sidebar is collapsed, which on
 a tablet is the normal case.
+
+## The calendar on a phone or a computer
+
+The calendar page as a picture, drawn exactly like the one for the wall —
+**whatever hangs there right now**. Opening it never changes the wall. Three
+ways lead to it:
+
+- the **Open calendar** button on the card
+- the **Wall calendar** entry in the sidebar
+- an icon on a phone's home screen: the page has the address
+  `/epaperengine-calendar`, and the Home Assistant app opens
+  `homeassistant://navigate/epaperengine-calendar`. On an iPhone, make a shortcut
+  that opens this URL and add it to the home screen. On Android, the app's own
+  shortcut manager takes the path.
+
+The last picture appears first, with its time, and is replaced once a fresh one
+is drawn. How long that takes depends mostly on how fast the calendars answer.
+
+Zoom with two fingers or a double tap. Held upright, a phone gets a button that
+turns the picture to fill the screen, which also helps when rotation is locked.
+Where the browser offers it, there is a full screen button. The **X** or Esc
+leads back to the dashboard.
+
+This needs both halves: integration 0.26.0 and add-on 0.28.0, or newer.
 
 ## What is deliberately not on it
 
