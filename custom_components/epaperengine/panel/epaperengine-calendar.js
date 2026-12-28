@@ -302,7 +302,7 @@ class EPaperEngineCalendar extends HTMLElement {
     this._img.style.height = `${height}px`;
     this._img.style.transform =
       `translate(${w / 2 + this._x}px, ${h / 2 + this._y}px) scale(${this._zoom}) ` +
-      `rotate(${turned ? 90 : 0}deg) translate(-50%, -50%)`;
+      `rotate(${turned ? -90 : 0}deg) translate(-50%, -50%)`;
   }
 
   /** Zoom so that the point under the finger stays under the finger. */
@@ -405,7 +405,7 @@ class EPaperEngineCalendar extends HTMLElement {
           <img alt="" draggable="false" hidden>
           <div id="status" role="status"></div>
           <div id="tools">
-            <button id="turn"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v4.5h-4.5"/></svg></button>
+            <button id="turn"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 3v4.5h4.5"/></svg></button>
             <button id="full"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
             <button id="close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
           </div>
