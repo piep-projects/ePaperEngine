@@ -98,6 +98,27 @@ leads back to the dashboard.
 
 This needs both halves: integration 0.26.0 and add-on 0.28.0, or newer.
 
+### Only the picture, without Home Assistant
+
+A shortcut can show just the picture. Closing it does not leave you in the Home
+Assistant app. In the panel, under **Calendar → Calendar as a picture address**,
+press **Create address** and copy it. On an iPhone, make a shortcut with two
+actions:
+
+1. **Get Contents of URL**, with the copied address
+2. **Quick Look**, showing the result of the first
+
+Add it to the home screen. The preview does not rotate with the phone, so the
+address delivers the picture **turned sideways** unless you untick that. The
+picture is redrawn every 15 minutes.
+
+**Whoever knows the address sees your calendar, without a login.** There is none
+until an administrator creates one. **New address** makes the old one useless,
+**Switch off** removes it. Away from home it works only if Home Assistant can be
+reached from outside.
+
+This needs integration 0.27.0 and add-on 0.29.0, or newer.
+
 ## What is deliberately not on it
 
 Three absences, and each is a rule rather than an omission:

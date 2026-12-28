@@ -101,6 +101,27 @@ zurück.
 
 Nötig sind beide Hälften: Integration 0.26.0 und Add-on 0.28.0 oder neuer.
 
+### Nur das Bild, ohne Home Assistant
+
+Ein Kurzbefehl kann allein das Bild zeigen. Nach dem Schließen steht man dann
+nicht in der Home-Assistant-App. Im Panel unter **Kalender → Kalender als
+Bildadresse** auf **Adresse erzeugen** drücken und sie kopieren. Auf dem iPhone
+einen Kurzbefehl mit zwei Aktionen anlegen:
+
+1. **Inhalte von URL abrufen**, mit der kopierten Adresse
+2. **Übersicht**, mit dem Ergebnis der ersten Aktion
+
+Dann zum Home-Bildschirm hinzufügen. Die Vorschau dreht sich nicht mit dem
+Handy, deshalb liefert die Adresse das Bild **quer gedreht**, solange das
+Häkchen gesetzt ist. Gezeichnet wird es alle 15 Minuten neu.
+
+**Wer die Adresse kennt, sieht euren Kalender, ohne Anmeldung.** Es gibt keine,
+bis ein Administrator sie erzeugt. **Neue Adresse** macht die alte ungültig,
+**Abschalten** entfernt sie. Unterwegs geht es nur, wenn Home Assistant von
+außen erreichbar ist.
+
+Nötig sind Integration 0.27.0 und Add-on 0.29.0 oder neuer.
+
 ## Was absichtlich nicht darauf ist
 
 Drei Auslassungen, und jede ist eine Regel statt eines Vergessens:
